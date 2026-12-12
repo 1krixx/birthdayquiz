@@ -4,7 +4,7 @@
 
    Shows the room code in big letters, with a countdown to when the code expires.
    Buttons: get a new code, or close the room.
-   (The list of players who joined is added in Phase 5.)
+   Phase 4 adds the list of players who have joined (refresh to update; Phase 5 makes it live).
 */
 
 include "../includes/host_check.php";
@@ -76,6 +76,13 @@ if (!$room) {
     header("Location: dashboard.php");
     exit;
 }
+
+// The players who have joined this room, in the order they joined
+$players_stmt = mysqli_prepare($conn, "SELECT DisplayName FROM players WHERE RoomID = ? ORDER BY JoinedAt, PlayerID");
+mysqli_stmt_bind_param($players_stmt, "i", $room_id);
+mysqli_stmt_execute($players_stmt);
+$players_result = mysqli_stmt_get_result($players_stmt);
+$player_count = mysqli_num_rows($players_result);
 
 $seconds_left = (int)$room["SecondsLeft"];
 $is_lobby = ($room["Status"] == "lobby");
@@ -152,8 +159,22 @@ include "../includes/header.php";
       </div>
 
       <div class="party-card">
-        <h2 class="h4">Players</h2>
-        <p class="mb-0">Nobody has joined yet. Joining and the live player list come in Phases 4 and 5.</p>
+        <h2 class="h4">Players (<?php echo $player_count; ?>)</h2>
+
+        <?php if ($player_count == 0) { ?>
+          <p class="mb-0">Nobody has joined yet.</p>
+        <?php } else { ?>
+          <?php
+          // LOOP: one name tag for each player
+          while ($player = mysqli_fetch_assoc($players_result)) {
+          ?>
+            <span class="player-chip"><?php echo htmlspecialchars($player["DisplayName"]); ?></span>
+          <?php
+          }
+          ?>
+        <?php } ?>
+
+        <p class="small text-muted mt-3 mb-0">Refresh the page to see new players. In Phase 5 this list updates by itself.</p>
       </div>
 
     </div>
