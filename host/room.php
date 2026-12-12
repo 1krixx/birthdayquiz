@@ -4,7 +4,7 @@
 
    Shows the room code in big letters, with a countdown to when the code expires.
    Buttons: get a new code, or close the room.
-   Phase 4 adds the list of players who have joined (refresh to update; Phase 5 makes it live).
+   Phase 5: the player list and count now update by themselves (assets/js/hostroom.js).
 */
 
 include "../includes/host_check.php";
@@ -102,6 +102,7 @@ $app_folder = rtrim(dirname(dirname($_SERVER["SCRIPT_NAME"])), "/\\");
 $join_address = $scheme . "://" . $_SERVER["HTTP_HOST"] . $app_folder . "/";
 
 $page_title = "Room " . $room["RoomCode"];
+$page_script = "assets/js/hostroom.js";    // footer.php will load this extra script
 $screen = "host";
 $base = "../";
 include "../includes/header.php";
@@ -158,12 +159,15 @@ include "../includes/header.php";
 
       </div>
 
-      <div class="party-card">
-        <h2 class="h4">Players (<?php echo $player_count; ?>)</h2>
+      <!-- data-api tells hostroom.js which page to ask for the live list of players -->
+      <div id="host-players" class="party-card" data-api="../api/host_lobby_state.php?room=<?php echo $room["RoomID"]; ?>">
+        <h2 class="h4">Players (<span id="player-count"><?php echo $player_count; ?></span>)</h2>
 
-        <?php if ($player_count == 0) { ?>
-          <p class="mb-0">Nobody has joined yet.</p>
-        <?php } else { ?>
+        <!-- Shown only while nobody is here. hostroom.js shows and hides it. -->
+        <p id="no-players" class="mb-0 <?php if ($player_count > 0) { echo 'd-none'; } ?>">Nobody has joined yet.</p>
+
+        <!-- The name tags. PHP draws the first ones, then hostroom.js keeps them up to date. -->
+        <div id="player-list">
           <?php
           // LOOP: one name tag for each player
           while ($player = mysqli_fetch_assoc($players_result)) {
@@ -172,9 +176,14 @@ include "../includes/header.php";
           <?php
           }
           ?>
-        <?php } ?>
+        </div>
 
-        <p class="small text-muted mt-3 mb-0">Refresh the page to see new players. In Phase 5 this list updates by itself.</p>
+        <p class="small text-muted mt-3 mb-0">This list updates by itself. A player who closes their page drops off after about 30 seconds.</p>
+      </div>
+
+      <!-- The Start button is built in Phase 6. "disabled" means it cannot be clicked yet. -->
+      <div class="my-4">
+        <button type="button" class="btn btn-success btn-lg" disabled>Start game (Phase 6)</button>
       </div>
 
     </div>

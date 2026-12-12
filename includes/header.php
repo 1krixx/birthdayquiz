@@ -36,6 +36,11 @@ if (!isset($base))       { $base = ""; }
 <!-- The class on <body> is "screen-player" or "screen-host". style.css gives each its own look. -->
 <body class="screen-<?php echo $screen; ?>">
 
+  <!-- Shown by app.js when the phone cannot reach the server (hidden the rest of the time) -->
+  <div id="connection-banner" class="connection-banner d-none" role="alert">
+    Connection problem. Trying to reconnect...
+  </div>
+
   <header class="top-bar text-center">
     <span class="brand">&#127881; Birthday Quiz</span>
     <?php if ($screen == "host") { ?>
@@ -44,3 +49,4 @@ if (!isset($base))       { $base = ""; }
   </header>
 
   <main class="container py-4">
+    

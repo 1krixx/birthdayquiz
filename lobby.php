@@ -1,9 +1,9 @@
 <?php
 /*
-   lobby.php  (Phase 4)  -  the waiting room a player sees after joining
+   lobby.php  (Phase 5)  -  the waiting room a player sees after joining
 
-   For now it only says "you are in". In Phase 5 the list of players appears here and
-   updates by itself, and in Phase 6 the game starts from here.
+   The page is built once by PHP. After that, assets/js/lobby.js asks api/lobby_state.php
+   every 2 seconds and updates the list of players by itself.
 */
 
 include "includes/db.php";
@@ -21,7 +21,7 @@ if (!$player || ($player["Status"] != "lobby" && $player["Status"] != "playing")
     exit;
 }
 
-// Note the time this player was last seen (Phase 5 uses this to spot players who left)
+// Note the time this player was last seen
 $seen = mysqli_prepare($conn, "UPDATE players SET LastSeen = NOW() WHERE PlayerID = ?");
 mysqli_stmt_bind_param($seen, "i", $player["PlayerID"]);
 mysqli_stmt_execute($seen);
@@ -29,6 +29,7 @@ mysqli_stmt_execute($seen);
 $page_title = "Waiting Room";
 $screen = "player";
 $base = "";
+$page_script = "assets/js/lobby.js";      // footer.php will load this extra script
 include "includes/header.php";
 ?>
 
@@ -37,10 +38,19 @@ include "includes/header.php";
       <p class="lead mb-0">Room <strong><?php echo htmlspecialchars($player["RoomCode"]); ?></strong></p>
     </div>
 
-    <div class="party-card text-center">
-      <p class="fs-5 mb-1">Waiting for the host to start the game</p>
+    <!-- data-api tells lobby.js which page to ask for the live information -->
+    <div id="lobby" class="party-card text-center" data-api="api/lobby_state.php">
+
+      <p id="lobby-message" class="fs-5 mb-1">Waiting for the host to start the game</p>
       <div class="waiting-dots" aria-hidden="true"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
-      <p class="small text-muted mt-3">Keep this page open. You can refresh it and you will stay in the game.</p>
+
+      <hr>
+
+      <p class="mb-2"><strong id="player-count">1</strong> in the room</p>
+      <!-- lobby.js fills this box with name tags -->
+      <div id="player-list"></div>
+
+      <p class="small text-muted mt-3">Keep this page open. If you refresh it, you stay in the game.</p>
 
       <form action="leave.php" method="post" onsubmit="return confirm('Leave the game?');">
         <button type="submit" class="btn btn-outline-secondary">Leave game</button>

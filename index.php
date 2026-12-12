@@ -142,6 +142,10 @@ include "includes/header.php";
         <div class="alert alert-info">You left the game.</div>
       <?php } ?>
 
+      <?php if (isset($_GET["closed"])) { ?>
+        <div class="alert alert-info">The host closed the room. Ask them for a new code to play again.</div>
+      <?php } ?>
+
       <?php if ($error != "") { ?>
         <div class="alert alert-danger"><?php echo $error; ?></div>
       <?php } ?>

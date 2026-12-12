@@ -1,6 +1,6 @@
 <?php
 /*
-   functions.php  (goes in the includes folder)  -  Phase 4 version
+   functions.php  (goes in the includes folder)  -  Phase 5 version
 
    Small helper functions that several pages share.
 
@@ -118,4 +118,21 @@ function clear_player_cookie() {
         "expires" => time() - 3600,
         "path" => "/"
     ));
+}
+
+
+/*
+   send_json($data)
+
+   Used by the pages in the api folder. Sends $data to the browser as JSON and stops.
+
+   JSON is a plain-text way of writing data that JavaScript can read easily,
+   for example:  {"ok":true,"count":3,"players":["Ann","Ben","Cy"]}
+   json_encode() turns a PHP array into JSON text.
+*/
+function send_json($data) {
+    header("Content-Type: application/json; charset=utf-8");
+    header("Cache-Control: no-store");      // tell the browser never to reuse an old answer
+    echo json_encode($data);
+    exit;
 }
