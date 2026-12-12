@@ -1,0 +1,46 @@
+<?php
+/*
+   header.php  (goes in the includes folder)
+
+   The top of every page. Each page sets these variables BEFORE including this file:
+     $page_title  = the text in the browser tab
+     $screen      = "player" or "host". This decides the colours, so players and the host
+                    can tell at a glance which screen they are on.
+     $base        = the path back to the main folder. Pages in the main folder use "".
+                    Pages inside the host folder use "../" (go up one folder).
+*/
+
+// If a page forgot to set a variable, use a safe default so nothing breaks.
+if (!isset($page_title)) { $page_title = "Birthday Quiz"; }
+if (!isset($screen))     { $screen = "player"; }
+if (!isset($base))       { $base = ""; }
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- This line makes the page fit phone screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?php echo htmlspecialchars($page_title); ?> - Birthday Quiz</title>
+
+  <!-- Playful fonts from Google Fonts -->
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap (layout and buttons), then OUR css, which loads second so it wins -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="<?php echo $base; ?>assets/css/style.css" rel="stylesheet">
+</head>
+
+<!-- The class on <body> is "screen-player" or "screen-host". style.css gives each its own look. -->
+<body class="screen-<?php echo $screen; ?>">
+
+  <header class="top-bar text-center">
+    <span class="brand">&#127881; Birthday Quiz</span>
+    <?php if ($screen == "host") { ?>
+      <span class="badge-host">HOST</span>
+    <?php } ?>
+  </header>
+
+  <main class="container py-4">
