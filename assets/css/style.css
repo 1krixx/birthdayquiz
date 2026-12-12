@@ -117,3 +117,9 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+/* ---------- A ROOM CODE THAT HAS EXPIRED ---------- */
+.code-expired {
+  opacity: 0.35;
+  text-decoration: line-through;
+  transition: opacity 0.3s ease;
+}

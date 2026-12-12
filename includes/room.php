@@ -1,0 +1,165 @@
+<?php
+/*
+   room.php  (goes in the host folder)  -  Phase 3: the host's room page
+
+   Shows the room code in big letters, with a countdown to when the code expires.
+   Buttons: get a new code, or close the room.
+   (The list of players who joined is added in Phase 5.)
+*/
+
+include "../includes/host_check.php";
+include "../includes/db.php";
+include "../includes/functions.php";
+
+$admin_id = $_SESSION["admin_id"];
+
+// Which room? It arrives in the address, for example room.php?id=3
+$room_id = 0;
+if (isset($_GET["id"])) {
+    $room_id = (int)$_GET["id"];
+}
+
+// ---------------------------------------------------------------------
+// A BUTTON WAS CLICKED
+// ---------------------------------------------------------------------
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_POST["room_id"])) {
+
+    $room_id = (int)$_POST["room_id"];
+
+    // GET A NEW CODE (this also gives the room 15 fresh minutes)
+    if ($_POST["action"] == "newcode") {
+
+        $new_code = make_room_code($conn);
+
+        if ($new_code != "") {
+            // "AND AdminID = ?" means a host can only change THEIR OWN rooms.
+            // "AND Status = 'lobby'" means the code can only change before the game starts.
+            $update = mysqli_prepare($conn, "UPDATE rooms
+                                             SET RoomCode = ?, ExpiresAt = DATE_ADD(NOW(), INTERVAL 15 MINUTE)
+                                             WHERE RoomID = ? AND AdminID = ? AND Status = 'lobby'");
+            mysqli_stmt_bind_param($update, "sii", $new_code, $room_id, $admin_id);
+            mysqli_stmt_execute($update);
+        }
+
+        // Reload the page so a refresh does not repeat the action
+        header("Location: room.php?id=" . $room_id . "&newcode=1");
+        exit;
+    }
+
+    // CLOSE THE ROOM
+    if ($_POST["action"] == "closeroom") {
+
+        $close = mysqli_prepare($conn, "UPDATE rooms SET Status = 'closed'
+                                        WHERE RoomID = ? AND AdminID = ? AND Status = 'lobby'");
+        mysqli_stmt_bind_param($close, "ii", $room_id, $admin_id);
+        mysqli_stmt_execute($close);
+
+        header("Location: dashboard.php?closed=1");
+        exit;
+    }
+}
+
+// ---------------------------------------------------------------------
+// LOAD THE ROOM
+// ---------------------------------------------------------------------
+// TIMESTAMPDIFF(SECOND, NOW(), ExpiresAt) = the number of seconds from now until the code
+// expires (negative if it has already expired). The database works it out with its own clock.
+$stmt = mysqli_prepare($conn, "SELECT RoomID, RoomCode, Status, TIMESTAMPDIFF(SECOND, NOW(), ExpiresAt) AS SecondsLeft
+                               FROM rooms WHERE RoomID = ? AND AdminID = ?");
+mysqli_stmt_bind_param($stmt, "ii", $room_id, $admin_id);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
+$room = mysqli_fetch_assoc($result);
+
+// No such room, or it belongs to a different host: go back to the dashboard
+if (!$room) {
+    header("Location: dashboard.php");
+    exit;
+}
+
+$seconds_left = (int)$room["SecondsLeft"];
+$is_lobby = ($room["Status"] == "lobby");
+$is_expired = ($is_lobby && $seconds_left <= 0);
+
+// The web address players should open. $_SERVER holds information about this request.
+// We work out "http" or "https", then the website name, then the folder of the game.
+$scheme = "http";
+if (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] != "off") {
+    $scheme = "https";
+}
+if (isset($_SERVER["HTTP_X_FORWARDED_PROTO"]) && $_SERVER["HTTP_X_FORWARDED_PROTO"] == "https") {
+    $scheme = "https";      // online hosts such as Render tell us this way
+}
+// This file is /something/host/room.php. Going up two levels gives the game's main folder.
+$app_folder = rtrim(dirname(dirname($_SERVER["SCRIPT_NAME"])), "/\\");
+$join_address = $scheme . "://" . $_SERVER["HTTP_HOST"] . $app_folder . "/";
+
+$page_title = "Room " . $room["RoomCode"];
+$screen = "host";
+$base = "../";
+include "../includes/header.php";
+?>
+
+    <?php if (isset($_GET["newcode"])) { ?>
+      <div class="alert alert-success text-center">A new code was made. It lasts 15 minutes.</div>
+    <?php } ?>
+
+    <?php if (!$is_lobby) { ?>
+
+      <div class="party-card text-center">
+        <p>This room is closed.</p>
+        <a href="dashboard.php" class="btn-party d-block text-decoration-none">Back to the dashboard</a>
+      </div>
+
+    <?php } else { ?>
+
+    <div class="text-center">
+
+      <p class="lead mb-0">Players: open this address on your phone</p>
+      <p class="fs-4 fw-bold"><?php echo htmlspecialchars($join_address); ?></p>
+      <p class="lead mb-0">and type this code</p>
+
+      <!-- The big room code. JavaScript adds the class "code-expired" when time runs out. -->
+      <div id="room-code" class="room-code <?php if ($is_expired) { echo 'code-expired'; } ?>">
+        <?php echo htmlspecialchars($room["RoomCode"]); ?>
+      </div>
+
+      <!-- The countdown. data-seconds holds the seconds left, and app.js counts down from it. -->
+      <p class="fs-4">
+        Code expires in
+        <strong id="countdown" data-seconds="<?php echo $seconds_left; ?>">--:--</strong>
+      </p>
+
+      <!-- Shown when the time runs out. d-none hides it until it is needed. -->
+      <div id="expired-notice" class="alert alert-warning <?php if (!$is_expired) { echo 'd-none'; } ?>">
+        This code has expired, so new players cannot join. Get a new code to open the room again.
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-center gap-3 my-4">
+
+        <form action="room.php" method="post">
+          <input type="hidden" name="action" value="newcode">
+          <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+          <button type="submit" class="btn btn-warning btn-lg">Get a new code</button>
+        </form>
+
+        <form action="room.php" method="post" onsubmit="return confirm('Close this room? The code will stop working.');">
+          <input type="hidden" name="action" value="closeroom">
+          <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+          <button type="submit" class="btn btn-outline-light btn-lg">Close room</button>
+        </form>
+
+      </div>
+
+      <div class="party-card">
+        <h2 class="h4">Players</h2>
+        <p class="mb-0">Nobody has joined yet. Joining and the live player list come in Phases 4 and 5.</p>
+      </div>
+
+    </div>
+
+    <?php } ?>
+
+<?php
+include "../includes/footer.php";
+?>
