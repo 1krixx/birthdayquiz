@@ -1,6 +1,6 @@
 <?php
 /*
-   functions.php  (goes in the includes folder)
+   functions.php  (goes in the includes folder)  -  Phase 4 version
 
    Small helper functions that several pages share.
 
@@ -8,6 +8,7 @@
    whenever you need it. It can receive values (inside the brackets) and give one back
    with return.
 */
+
 
 /*
    make_room_code($conn)
@@ -45,4 +46,76 @@ function make_room_code($conn) {
     }
 
     return "";                  // could not find a free code
+}
+
+
+/*
+   text_length($text)
+
+   Counts the CHARACTERS in a piece of text. (strlen() counts bytes, and an emoji or an
+   accented letter takes more than one byte, so strlen() would count them wrongly.)
+   Gives back -1 if the text is not valid.
+*/
+function text_length($text) {
+    // preg_match_all counts how many times the pattern matches.
+    // "." matches any one character and the "u" at the end means "treat the text as UTF-8".
+    $count = preg_match_all('/./us', $text, $matches);
+
+    if ($count === false) {
+        return -1;
+    }
+    return $count;
+}
+
+
+/*
+   get_current_player($conn)
+
+   Works out WHICH PLAYER is making this request, with no password and no account.
+
+   When a player joins, we give their browser a long random secret (a "token") in a cookie,
+   and we save the same token in the players table. On every later request the browser
+   sends the cookie back, and this function looks the token up.
+
+   It gives back the player's row (with their room's code and status), or null if the
+   visitor is not a player.
+*/
+function get_current_player($conn) {
+
+    // No cookie at all: not a player
+    if (!isset($_COOKIE["playertoken"])) {
+        return null;
+    }
+
+    $token = $_COOKIE["playertoken"];
+
+    // A real token is exactly 64 characters made of a-f and 0-9. Anything else is rejected
+    // straight away, without even asking the database.
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
+        return null;
+    }
+
+    $stmt = mysqli_prepare($conn, "SELECT players.PlayerID, players.RoomID, players.DisplayName,
+                                          rooms.RoomCode, rooms.Status
+                                   FROM players
+                                   JOIN rooms ON players.RoomID = rooms.RoomID
+                                   WHERE players.PlayerToken = ?");
+    mysqli_stmt_bind_param($stmt, "s", $token);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+
+    return mysqli_fetch_assoc($result);      // the row, or null if the token is not in the database
+}
+
+
+/*
+   clear_player_cookie()
+
+   Removes the player's cookie from the browser (by giving it a date in the past).
+*/
+function clear_player_cookie() {
+    setcookie("playertoken", "", array(
+        "expires" => time() - 3600,
+        "path" => "/"
+    ));
 }
