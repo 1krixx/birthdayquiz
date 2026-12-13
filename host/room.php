@@ -4,7 +4,8 @@
 
    Shows the room code in big letters, with a countdown to when the code expires.
    Buttons: get a new code, or close the room.
-   Phase 5: the player list and count now update by themselves (assets/js/hostroom.js).
+   Phase 5: the player list and count update by themselves (assets/js/hostroom.js).
+   Phase 6: the Start game button works, and a started game moves to host/game.php.
 */
 
 include "../includes/host_check.php";
@@ -84,6 +85,12 @@ mysqli_stmt_execute($players_stmt);
 $players_result = mysqli_stmt_get_result($players_stmt);
 $player_count = mysqli_num_rows($players_result);
 
+// The game already started: the host belongs on the game screen, not here
+if ($room["Status"] == "playing") {
+    header("Location: game.php?id=" . $room["RoomID"]);
+    exit;
+}
+
 $seconds_left = (int)$room["SecondsLeft"];
 $is_lobby = ($room["Status"] == "lobby");
 $is_expired = ($is_lobby && $seconds_left <= 0);
@@ -107,6 +114,10 @@ $screen = "host";
 $base = "../";
 include "../includes/header.php";
 ?>
+
+    <?php if (isset($_GET["error"]) && $_GET["error"] == "noplayers") { ?>
+      <div class="alert alert-warning text-center">You need at least one player in the room to start the game.</div>
+    <?php } ?>
 
     <?php if (isset($_GET["newcode"])) { ?>
       <div class="alert alert-success text-center">A new code was made. It lasts 15 minutes.</div>
@@ -181,10 +192,13 @@ include "../includes/header.php";
         <p class="small text-muted mt-3 mb-0">This list updates by itself. A player who closes their page drops off after about 30 seconds.</p>
       </div>
 
-      <!-- The Start button is built in Phase 6. "disabled" means it cannot be clicked yet. -->
-      <div class="my-4">
-        <button type="button" class="btn btn-success btn-lg" disabled>Start game (Phase 6)</button>
-      </div>
+      <!-- START GAME: a small form that sends the host to startgame.php.
+           It starts "disabled" (greyed out) while nobody is in the room. -->
+      <form action="startgame.php" method="post" class="my-4">
+        <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+        <button type="submit" id="start-button" class="btn btn-success btn-lg" <?php if ($player_count == 0) { echo "disabled"; } ?>>Start game</button>
+        <p id="start-hint" class="small mt-2 mb-0 <?php if ($player_count > 0) { echo 'd-none'; } ?>">Waiting for at least one player to join.</p>
+      </form>
 
     </div>
 

@@ -17,8 +17,12 @@ include "includes/functions.php";
 $current = get_current_player($conn);
 
 if ($current) {
-    if ($current["Status"] == "lobby" || $current["Status"] == "playing") {
+    if ($current["Status"] == "lobby") {
         header("Location: lobby.php");
+        exit;
+    }
+    if ($current["Status"] == "playing") {
+        header("Location: play.php");
         exit;
     }
     // The room is over or closed, so the old cookie is useless. Remove it.
@@ -140,6 +144,10 @@ include "includes/header.php";
 
       <?php if (isset($_GET["left"])) { ?>
         <div class="alert alert-info">You left the game.</div>
+      <?php } ?>
+
+      <?php if (isset($_GET["ended"])) { ?>
+        <div class="alert alert-info">The game has finished. Thanks for playing!</div>
       <?php } ?>
 
       <?php if (isset($_GET["closed"])) { ?>

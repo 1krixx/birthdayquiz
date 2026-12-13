@@ -23,7 +23,7 @@ $admin_id = $_SESSION["admin_id"];
 // A host can only have ONE open room at a time. If they already have one, go to it
 // instead of making a second one.
 $existing = mysqli_prepare($conn, "SELECT RoomID FROM rooms
-                                   WHERE AdminID = ? AND Status = 'lobby' AND ExpiresAt > NOW()
+                                   WHERE AdminID = ? AND (Status = 'playing' OR (Status = 'lobby' AND ExpiresAt > NOW()))
                                    ORDER BY RoomID DESC LIMIT 1");
 mysqli_stmt_bind_param($existing, "i", $admin_id);
 mysqli_stmt_execute($existing);

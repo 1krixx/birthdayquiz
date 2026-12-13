@@ -21,6 +21,12 @@ if (!$player || ($player["Status"] != "lobby" && $player["Status"] != "playing")
     exit;
 }
 
+// The game has already started: this player belongs on the game screen
+if ($player["Status"] == "playing") {
+    header("Location: play.php");
+    exit;
+}
+
 // Note the time this player was last seen
 $seen = mysqli_prepare($conn, "UPDATE players SET LastSeen = NOW() WHERE PlayerID = ?");
 mysqli_stmt_bind_param($seen, "i", $player["PlayerID"]);

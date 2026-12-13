@@ -12,11 +12,12 @@ include "../includes/db.php";
 $admin_id = $_SESSION["admin_id"];
 $admin_name = $_SESSION["admin_name"];
 
-// Does this host have an open room? That means: still waiting for players (lobby)
-// AND the code has not expired. ExpiresAt > NOW() compares with the database's clock.
+// Does this host have an open room? That means: a game in progress (playing),
+// or still waiting for players (lobby) with a code that has not expired.
+// ExpiresAt > NOW() compares with the database's clock.
 $stmt = mysqli_prepare($conn, "SELECT RoomID, RoomCode, TIMESTAMPDIFF(SECOND, NOW(), ExpiresAt) AS SecondsLeft
                                FROM rooms
-                               WHERE AdminID = ? AND Status = 'lobby' AND ExpiresAt > NOW()
+                               WHERE AdminID = ? AND (Status = 'playing' OR (Status = 'lobby' AND ExpiresAt > NOW()))
                                ORDER BY RoomID DESC LIMIT 1");
 mysqli_stmt_bind_param($stmt, "i", $admin_id);
 mysqli_stmt_execute($stmt);
