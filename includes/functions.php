@@ -1,6 +1,6 @@
 <?php
 /*
-   functions.php  (goes in the includes folder)  -  Phase 5 version
+   functions.php  (goes in the includes folder)  -  Phase 7 version
 
    Small helper functions that several pages share.
 
@@ -135,4 +135,58 @@ function send_json($data) {
     header("Cache-Control: no-store");      // tell the browser never to reuse an old answer
     echo json_encode($data);
     exit;
+}
+
+
+/*
+   split_options($text)
+
+   The options of a question are stored in ONE piece of text, one option per line.
+   This turns that text into a list (an array), skipping empty lines.
+   Example: "Red\nBlue\nGreen" becomes the list ["Red", "Blue", "Green"].
+*/
+function split_options($text) {
+    // preg_split cuts the text at every line break (Windows, Mac or Linux style)
+    $lines = preg_split('/\r\n|\r|\n/', trim((string)$text));
+    $options = array();
+
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line != "") {
+            $options[] = $line;       // add it to the end of the list
+        }
+    }
+    return $options;
+}
+
+
+/*
+   count_active_players($conn, $room_id)
+
+   How many players are connected right now? That means: seen in the last 30 seconds.
+*/
+function count_active_players($conn, $room_id) {
+    $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM players
+                                   WHERE RoomID = ? AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
+    mysqli_stmt_bind_param($stmt, "i", $room_id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return (int)$row["total"];
+}
+
+
+/*
+   count_answered_active($conn, $room_id, $question_id)
+
+   Of the players connected right now, how many have already answered this question?
+*/
+function count_answered_active($conn, $room_id, $question_id) {
+    $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total
+                                   FROM players
+                                   JOIN answers ON answers.PlayerID = players.PlayerID AND answers.QuestionID = ?
+                                   WHERE players.RoomID = ? AND players.LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
+    mysqli_stmt_bind_param($stmt, "ii", $question_id, $room_id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return (int)$row["total"];
 }
