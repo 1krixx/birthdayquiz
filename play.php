@@ -1,8 +1,9 @@
 <?php
 /*
-   play.php  (Phase 6)  -  the player's screen DURING the game
+   play.php  (Phase 7)  -  the player's screen DURING the game
 
-   For now it is a placeholder. In Phase 7 the questions appear here, one at a time.
+   PHP only builds the empty frame. assets/js/play.js asks api/game_state.php every
+   2 seconds and fills the frame: the question, the answer buttons, or a waiting message.
 */
 
 include "includes/db.php";
@@ -41,17 +42,25 @@ $page_script = "assets/js/play.js";
 include "includes/header.php";
 ?>
 
-    <div class="text-center text-white mb-4">
-      <h1>The game has started! &#127881;</h1>
-      <p class="lead mb-0">Good luck, <?php echo htmlspecialchars($player["DisplayName"]); ?>!</p>
+    <div class="text-center text-white mb-3">
+      <!-- play.js writes "Section name - Question 2 of 4" here -->
+      <p id="play-head" class="lead mb-0">Get ready!</p>
     </div>
 
     <!-- data-api tells play.js which page to ask for the live information -->
-    <div id="play" class="party-card text-center" data-api="api/lobby_state.php">
-      <p class="fs-5 mb-1">Get ready for the first question</p>
-      <div class="waiting-dots" aria-hidden="true"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
-      <p class="small text-muted mt-3 mb-0">Placeholder screen. The questions arrive in Phase 7.
-        If you refresh this page, you stay in the game.</p>
+    <div id="play" class="party-card text-center" data-api="api/game_state.php">
+
+      <!-- The question -->
+      <h2 id="play-question" class="h3 question-text"></h2>
+
+      <!-- The answer buttons or the typing box. play.js builds them. -->
+      <div id="play-answers"></div>
+
+      <!-- Waiting messages -->
+      <p id="play-message" class="fs-5 mb-1">The first question is coming up...</p>
+      <p id="play-yours" class="your-answer mb-1"></p>
+      <div id="play-dots" class="waiting-dots" aria-hidden="true"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
+
     </div>
 
 <?php
