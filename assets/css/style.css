@@ -165,3 +165,29 @@ footer {
   color: #fff;
   font-weight: 700;
 }
+/* ---------- QUESTION SCREENS ---------- */
+.question-text { font-family: "Fredoka", Arial, sans-serif; }
+
+.answer-btn {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 18px 14px;
+  font-family: "Fredoka", Arial, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #fff;
+  border: none;
+  border-radius: 16px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.answer-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25); }
+.answer-btn:active:not(:disabled) { transform: scale(0.97); }
+.answer-btn:disabled { opacity: 0.55; }
+
+.answer-btn-1 { background: #e21b3c; }
+.answer-btn-2 { background: #1368ce; }
+.answer-btn-3 { background: #b87500; }
+.answer-btn-4 { background: #26890c; }
+
+.your-answer { font-weight: 700; }
