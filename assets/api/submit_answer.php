@@ -38,7 +38,7 @@ if ($room["QuestionState"] != "open") {
     send_json(array("ok" => false, "reason" => "closed"));
 }
 
-$q_stmt = mysqli_prepare($conn, "SELECT QuestionID, QuestionType, Options FROM questions WHERE Position = ?");
+$q_stmt = mysqli_prepare($conn, "SELECT QuestionID, QuestionType, Options, CorrectAnswer, Points FROM questions WHERE Position = ?");
 mysqli_stmt_bind_param($q_stmt, "i", $room["CurrentPosition"]);
 mysqli_stmt_execute($q_stmt);
 $question = mysqli_fetch_assoc(mysqli_stmt_get_result($q_stmt));
@@ -83,18 +83,24 @@ if ($question["QuestionType"] == "choice") {
     }
 }
 
-// 6) SAVE IT. The database refuses a second answer from the same player to the same question
+// 6) MARK IT. score_answer() (in functions.php) holds the scoring rule: it says whether the
+// answer is right and how many points it earns.
+$score = score_answer($question, $answer);
+$is_correct = $score["correct"] ? 1 : 0;
+$points = $score["points"];
+
+// 7) SAVE IT. The database refuses a second answer from the same player to the same question
 // (UNIQUE rule). try / catch turns that refusal into a friendly reply instead of a crash.
 try {
-    $insert = mysqli_prepare($conn, "INSERT INTO answers (RoomID, PlayerID, QuestionID, AnswerText, AnsweredAt)
-                                     VALUES (?, ?, ?, ?, NOW())");
-    mysqli_stmt_bind_param($insert, "iiis", $room_id, $player["PlayerID"], $question["QuestionID"], $answer);
+    $insert = mysqli_prepare($conn, "INSERT INTO answers (RoomID, PlayerID, QuestionID, AnswerText, AnsweredAt, IsCorrect, PointsAwarded)
+                                     VALUES (?, ?, ?, ?, NOW(), ?, ?)");
+    mysqli_stmt_bind_param($insert, "iiisii", $room_id, $player["PlayerID"], $question["QuestionID"], $answer, $is_correct, $points);
     mysqli_stmt_execute($insert);
 } catch (mysqli_sql_exception $e) {
     send_json(array("ok" => false, "reason" => "already_answered"));
 }
 
-// 7) EVERYONE ANSWERED? If every connected player has answered, close the question
+// 8) EVERYONE ANSWERED? If every connected player has answered, close the question
 // automatically. "AND QuestionState = 'open'" and "AND CurrentPosition = ?" make sure
 // we only close THIS question, and only once.
 $active = count_active_players($conn, $room_id);

@@ -8,6 +8,7 @@
 
 include "../includes/db.php";
 include "../includes/functions.php";
+include "../includes/config.php";
 
 // WHO IS ASKING? The secret token in the cookie tells us.
 $player = get_current_player($conn);
@@ -51,12 +52,15 @@ $data["answered"] = false;
 $data["yourAnswer"] = "";
 $data["activeCount"] = count_active_players($conn, $room_id);
 $data["answeredCount"] = 0;
+$data["feedback"] = null;       // was the answer right? (only after the question closes)
+$data["leaderboard"] = null;    // the section leaderboard (only while it is showing)
+$data["standing"] = null;       // this player's own position (only while the leaderboard shows)
 
 // IS A QUESTION SHOWING? Then include it (but NOT its CorrectAnswer).
 if ($data["position"] > 0) {
 
     $q_stmt = mysqli_prepare($conn, "SELECT questions.QuestionID, questions.QuestionType, questions.QuestionText,
-                                            questions.Options, sections.Title
+                                            questions.Options, questions.SectionID, questions.CorrectAnswer, sections.Title
                                      FROM questions
                                      JOIN sections ON questions.SectionID = sections.SectionID
                                      WHERE questions.Position = ?");
@@ -74,7 +78,7 @@ if ($data["position"] > 0) {
         );
 
         // Has THIS player already answered it?
-        $a_stmt = mysqli_prepare($conn, "SELECT AnswerText FROM answers WHERE PlayerID = ? AND QuestionID = ?");
+        $a_stmt = mysqli_prepare($conn, "SELECT AnswerText, IsCorrect, PointsAwarded FROM answers WHERE PlayerID = ? AND QuestionID = ?");
         mysqli_stmt_bind_param($a_stmt, "ii", $player["PlayerID"], $question["QuestionID"]);
         mysqli_stmt_execute($a_stmt);
         $mine = mysqli_fetch_assoc(mysqli_stmt_get_result($a_stmt));
@@ -85,6 +89,30 @@ if ($data["position"] > 0) {
         }
 
         $data["answeredCount"] = count_answered_active($conn, $room_id, $question["QuestionID"]);
+
+        // FEEDBACK: right or wrong, and the points. Only AFTER the question has closed.
+        // While it is open this stays empty, so nobody can learn if they were right
+        // and pass the answer to a friend.
+        if (SHOW_FEEDBACK && $mine && ($data["state"] == "closed" || $data["state"] == "leaderboard")) {
+            $data["feedback"] = array(
+                "scorable" => (trim((string)$question["CorrectAnswer"]) != ""),
+                "correct" => ($mine["IsCorrect"] == 1),
+                "points" => (int)$mine["PointsAwarded"]
+            );
+        }
+
+        // THE SECTION LEADERBOARD: only while the host is showing it
+        if ($data["state"] == "leaderboard") {
+            $board = get_leaderboard($conn, $room_id, $question["SectionID"]);
+            $data["leaderboard"] = board_for_screen($board);
+            $data["playerTotal"] = count($board);
+
+            foreach ($board as $entry) {
+                if ($entry["id"] == $player["PlayerID"]) {
+                    $data["standing"] = array("rank" => $entry["rank"], "points" => $entry["points"], "sectionPoints" => $entry["sectionPoints"]);
+                }
+            }
+        }
     }
 }
 

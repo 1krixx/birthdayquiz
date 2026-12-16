@@ -42,6 +42,8 @@ $data = array(
     "total" => (int)$total_row["total"],
     "question" => null,
     "hasNext" => false,
+    "sectionEnd" => false,
+    "leaderboard" => null,
     "activeCount" => count_active_players($conn, $room_id),
     "answeredCount" => 0,
     "waitingOn" => array()
@@ -57,7 +59,7 @@ $data["hasNext"] = ($next_row["total"] > 0);
 if ($position > 0) {
 
     $q_stmt = mysqli_prepare($conn, "SELECT questions.QuestionID, questions.QuestionType, questions.QuestionText,
-                                            questions.Options, questions.CorrectAnswer, sections.Title
+                                            questions.Options, questions.CorrectAnswer, questions.SectionID, sections.Title
                                      FROM questions
                                      JOIN sections ON questions.SectionID = sections.SectionID
                                      WHERE questions.Position = ?");
@@ -85,6 +87,20 @@ if ($position > 0) {
         );
 
         $data["answeredCount"] = count_answered_active($conn, $room_id, $question["QuestionID"]);
+
+        // Is this the LAST question of its section? (Then the leaderboard comes next.)
+        $sec_stmt = mysqli_prepare($conn, "SELECT SectionID FROM questions WHERE Position > ? ORDER BY Position LIMIT 1");
+        mysqli_stmt_bind_param($sec_stmt, "i", $position);
+        mysqli_stmt_execute($sec_stmt);
+        $following = mysqli_fetch_assoc(mysqli_stmt_get_result($sec_stmt));
+        $data["sectionEnd"] = (!$following || $following["SectionID"] != $question["SectionID"]);
+
+        // The leaderboard for the host's screen (top 10)
+        if ($room["QuestionState"] == "leaderboard") {
+            $board = get_leaderboard($conn, $room_id, $question["SectionID"]);
+            $data["leaderboard"] = board_for_screen($board);
+            $data["playerTotal"] = count($board);
+        }
 
         // WHO HAS NOT ANSWERED YET? Connected players with no answer to this question.
         $w_stmt = mysqli_prepare($conn, "SELECT DisplayName FROM players
