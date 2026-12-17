@@ -90,6 +90,10 @@ if ($room["Status"] == "playing") {
     header("Location: game.php?id=" . $room["RoomID"]);
     exit;
 }
+if ($room["Status"] == "results") {
+    header("Location: results.php?id=" . $room["RoomID"]);
+    exit;
+}
 
 $seconds_left = (int)$room["SecondsLeft"];
 $is_lobby = ($room["Status"] == "lobby");

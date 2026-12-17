@@ -23,6 +23,12 @@ if ($player["Status"] == "lobby") {
     exit;
 }
 
+// The winners' reveal has started
+if ($player["Status"] == "results") {
+    header("Location: results.php");
+    exit;
+}
+
 // The game is over or the room was closed: forget this player and go to the join page
 if ($player["Status"] != "playing") {
     clear_player_cookie();
@@ -58,6 +64,7 @@ include "includes/header.php";
 
       <!-- Waiting messages -->
       <p id="play-message" class="fs-5 mb-1">The first question is coming up...</p>
+      <p id="play-result" class="fs-3 fw-bold mb-1"></p>
       <p id="play-yours" class="your-answer mb-1"></p>
       <div id="play-dots" class="waiting-dots" aria-hidden="true"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
 

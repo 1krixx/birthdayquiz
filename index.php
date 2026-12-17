@@ -25,6 +25,10 @@ if ($current) {
         header("Location: play.php");
         exit;
     }
+    if ($current["Status"] == "results") {
+        header("Location: results.php");
+        exit;
+    }
     // The room is over or closed, so the old cookie is useless. Remove it.
     clear_player_cookie();
 }

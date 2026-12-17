@@ -1,6 +1,6 @@
 // hostgame.js: the HOST's game screen (loaded by host/game.php).
 // Every 2 seconds it asks api/host_game_state.php what is happening, then shows:
-// the current question, how many players have answered, who is still to answer,
+// the current question and progress, or the section leaderboard,
 // and only the buttons that make sense right now.
 
 var hostGame = document.getElementById("host-game");
@@ -8,6 +8,7 @@ var hostGame = document.getElementById("host-game");
 if (hostGame) {
 
     var gameCount = document.getElementById("player-count");
+    var questionBlock = document.getElementById("question-block");
     var gameSection = document.getElementById("game-section");
     var gameQuestion = document.getElementById("game-question");
     var gameOptions = document.getElementById("game-options");
@@ -17,12 +18,18 @@ if (hostGame) {
     var answerBar = document.getElementById("answer-bar");
     var waitingTitle = document.getElementById("waiting-title");
     var waitingList = document.getElementById("waiting-list");
+    var gameBoard = document.getElementById("game-board");
+    var boardTitle = document.getElementById("board-title");
+    var boardList = document.getElementById("board-list");
+    var boardMore = document.getElementById("board-more");
     var nextForm = document.getElementById("next-form");
     var nextButton = document.getElementById("next-button");
     var closeForm = document.getElementById("close-form");
-    var lastNote = document.getElementById("last-note");
+    var boardForm = document.getElementById("board-form");
+    var finishForm = document.getElementById("finish-form");
 
-    var shownQuestionId = -1;      // which question is drawn now (so we only redraw it when it changes)
+    var shownQuestionId = -1;     // which question is drawn now (so we only redraw it when it changes)
+    var shownBoardKey = "";       // which leaderboard is drawn now
 
     // Shows (true) or hides (false) an element. d-none is a Bootstrap class that hides.
     function setVisible(element, visible) {
@@ -41,13 +48,19 @@ if (hostGame) {
             return;
         }
 
-        // The game is no longer "playing" (it ended): reload to show the right page
+        // The game is no longer "playing" (it ended, or the reveal began): reload.
+        // game.php sends the host to the right page.
         if (data.status !== "playing") {
             window.location.reload();
             return;
         }
 
         var question = data.question;
+        var showingBoard = (data.state === "leaderboard");
+
+        // QUESTION OR LEADERBOARD?
+        setVisible(questionBlock, !showingBoard);
+        setVisible(gameBoard, showingBoard);
 
         // THE QUESTION (redrawn only when a different question appears)
         var questionId = question ? question.id : 0;
@@ -92,6 +105,20 @@ if (hostGame) {
             }
         }
 
+        // THE SECTION LEADERBOARD (redrawn only when it changes)
+        if (showingBoard && data.leaderboard) {
+            var boardKey = JSON.stringify(data.leaderboard);
+            if (boardKey !== shownBoardKey) {
+                shownBoardKey = boardKey;
+                boardTitle.textContent = "Leaderboard after " + question.section;
+                drawBoard(boardList, data.leaderboard, "", null);
+                var more = data.playerTotal - data.leaderboard.length;
+                boardMore.textContent = more > 0 ? "and " + more + " more players" : "";
+            }
+        } else {
+            shownBoardKey = "";
+        }
+
         // THE PROGRESS (updated every time)
         gameCount.textContent = data.activeCount;
         answeredCount.textContent = data.answeredCount;
@@ -113,15 +140,26 @@ if (hostGame) {
         }
 
         // THE BUTTONS: only the ones that make sense right now
-        //   ready  -> Show first question
-        //   open   -> Close question
-        //   closed -> Next question (or a note if that was the last one)
+        //   ready       -> Show first question
+        //   open        -> Close question
+        //   closed      -> Show leaderboard (if the section is finished) or Next question
+        //   leaderboard -> Start the next section, or Finish game (after the last section)
         setVisible(closeForm, data.state === "open");
+        setVisible(boardForm, data.state === "closed" && data.sectionEnd);
 
-        var showNext = (data.state === "ready") || (data.state === "closed" && data.hasNext);
+        var showNext = (data.state === "ready")
+                    || (data.state === "closed" && !data.sectionEnd && data.hasNext)
+                    || (data.state === "leaderboard" && data.hasNext);
         setVisible(nextForm, showNext);
-        nextButton.textContent = (data.state === "ready") ? "Show first question" : "Next question";
 
-        setVisible(lastNote, data.state === "closed" && !data.hasNext);
+        if (data.state === "ready") {
+            nextButton.textContent = "Show first question";
+        } else if (data.state === "leaderboard") {
+            nextButton.textContent = "Start the next section";
+        } else {
+            nextButton.textContent = "Next question";
+        }
+
+        setVisible(finishForm, data.state === "leaderboard" && !data.hasNext);
     }, 2000);
 }

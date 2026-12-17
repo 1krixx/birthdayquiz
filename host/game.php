@@ -1,12 +1,14 @@
 <?php
 /*
-   game.php  (goes in the host folder)  -  Phase 7: the host's game screen
+   game.php  (goes in the host folder)  -  Phases 7 to 9: the host's game screen
 
    The host controls the game from here:
-     Next question  - shows the next question and opens it for answers
-     Close question - shuts the answers early (it also closes by itself when every
-                      connected player has answered)
-     End game       - finishes the game
+     Next question   - shows the next question and opens it for answers
+     Close question  - shuts the answers early (it also closes by itself when every
+                       connected player has answered)
+     Show leaderboard - after the LAST question of a section, shows everyone's scores
+     Finish game     - after the last leaderboard, starts the winners' reveal
+     End game        - ends the game at once, with no reveal
 
    PHP handles the button clicks and builds the frame. assets/js/hostgame.js asks
    api/host_game_state.php every 2 seconds and fills in the question and the progress.
@@ -16,6 +18,23 @@ include "../includes/host_check.php";
 include "../includes/db.php";
 
 $admin_id = $_SESSION["admin_id"];
+
+// Two small helper functions used by the buttons below.
+// Which section does the question at this Position belong to? (0 if there is none)
+function section_of($conn, $position) {
+    $stmt = mysqli_prepare($conn, "SELECT SectionID FROM questions WHERE Position = ?");
+    mysqli_stmt_bind_param($stmt, "i", $position);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return $row ? (int)$row["SectionID"] : 0;
+}
+// The question that comes after this Position (its Position and SectionID), or nothing if it was the last
+function question_after($conn, $position) {
+    $stmt = mysqli_prepare($conn, "SELECT Position, SectionID FROM questions WHERE Position > ? ORDER BY Position LIMIT 1");
+    mysqli_stmt_bind_param($stmt, "i", $position);
+    mysqli_stmt_execute($stmt);
+    return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+}
 
 $room_id = 0;
 if (isset($_GET["id"])) {
@@ -30,35 +49,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
     $room_id = (int)$_POST["room_id"];
     $action = $_POST["action"];
 
+    // Read where the game is up to. The room must be this host's own, and playing.
+    $stmt = mysqli_prepare($conn, "SELECT CurrentPosition, QuestionState FROM rooms
+                                   WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'");
+    mysqli_stmt_bind_param($stmt, "ii", $room_id, $admin_id);
+    mysqli_stmt_execute($stmt);
+    $info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
     // NEXT QUESTION
-    if ($action == "next") {
+    if ($action == "next" && $info && in_array($info["QuestionState"], array("ready", "closed", "leaderboard"))) {
 
-        // Read where the game is up to. The room must be this host's own, and playing.
-        $stmt = mysqli_prepare($conn, "SELECT CurrentPosition, QuestionState FROM rooms
-                                       WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'");
-        mysqli_stmt_bind_param($stmt, "ii", $room_id, $admin_id);
-        mysqli_stmt_execute($stmt);
-        $info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        $next = question_after($conn, $info["CurrentPosition"]);
 
-        // Only when no question is open (before the first one, or after one has closed)
-        if ($info && ($info["QuestionState"] == "ready" || $info["QuestionState"] == "closed")) {
+        // A finished section must show its leaderboard before the next section starts.
+        // So from "closed" the host may only carry on INSIDE the same section.
+        $crosses_section = ($next && $info["CurrentPosition"] > 0
+                            && $next["SectionID"] != section_of($conn, $info["CurrentPosition"]));
 
-            // Which question comes next? The one with the smallest Position above the current one.
-            $next_stmt = mysqli_prepare($conn, "SELECT Position FROM questions WHERE Position > ? ORDER BY Position LIMIT 1");
-            mysqli_stmt_bind_param($next_stmt, "i", $info["CurrentPosition"]);
-            mysqli_stmt_execute($next_stmt);
-            $next = mysqli_fetch_assoc(mysqli_stmt_get_result($next_stmt));
-
-            if ($next) {
-                // Open it. The WHERE part repeats the checks, so a double click cannot skip
-                // a question: the second click finds the question already open and changes nothing.
-                $open = mysqli_prepare($conn, "UPDATE rooms
-                                               SET CurrentPosition = ?, QuestionState = 'open', QuestionOpenedAt = NOW()
-                                               WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
-                                               AND QuestionState IN ('ready', 'closed') AND CurrentPosition = ?");
-                mysqli_stmt_bind_param($open, "iiii", $next["Position"], $room_id, $admin_id, $info["CurrentPosition"]);
-                mysqli_stmt_execute($open);
-            }
+        if ($next && !($info["QuestionState"] == "closed" && $crosses_section)) {
+            // Open it. The WHERE part repeats the checks, so a double click cannot skip a question.
+            $open = mysqli_prepare($conn, "UPDATE rooms
+                                           SET CurrentPosition = ?, QuestionState = 'open', QuestionOpenedAt = NOW()
+                                           WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
+                                           AND QuestionState IN ('ready', 'closed', 'leaderboard') AND CurrentPosition = ?");
+            mysqli_stmt_bind_param($open, "iiii", $next["Position"], $room_id, $admin_id, $info["CurrentPosition"]);
+            mysqli_stmt_execute($open);
         }
     }
 
@@ -70,7 +85,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
         mysqli_stmt_execute($close);
     }
 
-    // END THE GAME
+    // SHOW THE SECTION LEADERBOARD: only when a question has closed AND it was the last of its section
+    if ($action == "leaderboard" && $info && $info["QuestionState"] == "closed" && $info["CurrentPosition"] > 0) {
+
+        $next = question_after($conn, $info["CurrentPosition"]);
+
+        if (!$next || $next["SectionID"] != section_of($conn, $info["CurrentPosition"])) {
+            $show = mysqli_prepare($conn, "UPDATE rooms SET QuestionState = 'leaderboard'
+                                           WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
+                                           AND QuestionState = 'closed' AND CurrentPosition = ?");
+            mysqli_stmt_bind_param($show, "iii", $room_id, $admin_id, $info["CurrentPosition"]);
+            mysqli_stmt_execute($show);
+        }
+    }
+
+    // FINISH THE GAME AND START THE WINNERS' REVEAL: only from the last leaderboard
+    if ($action == "finish" && $info && $info["QuestionState"] == "leaderboard"
+        && !question_after($conn, $info["CurrentPosition"])) {
+
+        $finish = mysqli_prepare($conn, "UPDATE rooms SET Status = 'results', RevealStep = 0
+                                         WHERE RoomID = ? AND AdminID = ? AND Status = 'playing' AND QuestionState = 'leaderboard'");
+        mysqli_stmt_bind_param($finish, "ii", $room_id, $admin_id);
+        mysqli_stmt_execute($finish);
+    }
+
+    // END THE GAME AT ONCE (no reveal)
     if ($action == "endgame") {
         $end = mysqli_prepare($conn, "UPDATE rooms SET Status = 'finished'
                                       WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'");
@@ -93,6 +132,12 @@ $room = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$room) {
     header("Location: dashboard.php");
+    exit;
+}
+
+// The winners' reveal has started: the host belongs on the results screen
+if ($room["Status"] == "results") {
+    header("Location: results.php?id=" . $room_id);
     exit;
 }
 
@@ -123,6 +168,9 @@ include "../includes/header.php";
 
         <div class="party-card">
 
+          <!-- The question and the progress. Hidden while the leaderboard shows. -->
+          <div id="question-block">
+
           <p id="game-section" class="text-uppercase fw-bold small text-muted mb-1"></p>
           <h2 id="game-question" class="h3 question-text">Loading...</h2>
 
@@ -142,6 +190,15 @@ include "../includes/header.php";
           <p id="waiting-title" class="small mb-1 d-none">Still to answer:</p>
           <div id="waiting-list"></div>
 
+          </div>
+
+          <!-- THE SECTION LEADERBOARD (hostgame.js fills it in and shows it at the right moment) -->
+          <div id="game-board" class="d-none">
+            <h2 id="board-title" class="h3 question-text text-center"></h2>
+            <div id="board-list"></div>
+            <p id="board-more" class="small text-muted text-center mt-2 mb-0"></p>
+          </div>
+
         </div>
 
         <!-- THE HOST'S BUTTONS. hostgame.js shows the ones that make sense right now. -->
@@ -159,7 +216,19 @@ include "../includes/header.php";
             <button type="submit" class="btn btn-warning btn-lg">Close question</button>
           </form>
 
-          <form action="game.php" method="post" onsubmit="return confirm('End the game now?');">
+          <form id="board-form" action="game.php" method="post" class="d-none">
+            <input type="hidden" name="action" value="leaderboard">
+            <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+            <button type="submit" class="btn btn-info btn-lg">Show leaderboard</button>
+          </form>
+
+          <form id="finish-form" action="game.php" method="post" class="d-none">
+            <input type="hidden" name="action" value="finish">
+            <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+            <button type="submit" class="btn btn-success btn-lg">Finish game and reveal the winners</button>
+          </form>
+
+          <form action="game.php" method="post" onsubmit="return confirm('End the game now, without the winners\' reveal?');">
             <input type="hidden" name="action" value="endgame">
             <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
             <button type="submit" class="btn btn-outline-light btn-lg">End game</button>
@@ -167,15 +236,13 @@ include "../includes/header.php";
 
         </div>
 
-        <p id="last-note" class="text-center d-none">That was the last question. The winners' reveal is added in Phase 9. For now, press End game.</p>
-
       </div>
 
     <?php } else { ?>
 
       <div class="party-card text-center">
         <h2>The game has ended</h2>
-        <p>The final results screen is added in Phase 9.</p>
+        <p>The game was ended without the winners' reveal.</p>
         <a href="dashboard.php" class="btn-party d-block text-decoration-none">Back to the dashboard</a>
       </div>
 

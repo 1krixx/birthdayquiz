@@ -14,6 +14,7 @@ if (playBox) {
     var playMessage = document.getElementById("play-message");
     var playYours = document.getElementById("play-yours");
     var playDots = document.getElementById("play-dots");
+    var playResult = document.getElementById("play-result");
 
     // drawnKey describes what is on the screen now. We only redraw when it changes,
     // so a player who is typing an answer does not lose their text every 2 seconds.
@@ -28,6 +29,23 @@ if (playBox) {
             playDots.classList.remove("d-none");
         } else {
             playDots.classList.add("d-none");
+        }
+    }
+
+    // Shows "Correct! +100 points" or "Not this time" (only after the question has closed).
+    // Nothing is shown for a question that has no fixed correct answer.
+    function showFeedback(feedback) {
+        playResult.className = "fs-3 fw-bold mb-1";
+        if (!feedback || !feedback.scorable) {
+            playResult.textContent = "";
+            return;
+        }
+        if (feedback.correct) {
+            playResult.textContent = "Correct! +" + feedback.points + " points";
+            playResult.classList.add("text-success");
+        } else {
+            playResult.textContent = "Not this time";
+            playResult.classList.add("text-danger");
         }
     }
 
@@ -164,6 +182,10 @@ if (playBox) {
             window.location = "lobby.php";
             return;
         }
+        if (data.status === "results") {
+            window.location = "results.php";
+            return;
+        }
         if (data.status === "closed") {
             window.location = "index.php?closed=1";
             return;
@@ -182,6 +204,7 @@ if (playBox) {
             drawnKey = key;
             clearAnswers();
             playYours.textContent = "";
+            showFeedback(null);
 
             if (!question) {
                 // No question yet
@@ -193,7 +216,18 @@ if (playBox) {
                 playHead.textContent = question.section + " \u00B7 Question " + data.position + " of " + data.total;
                 playQuestion.textContent = question.text;
 
-                if (data.state === "open" && !data.answered) {
+                if (data.state === "leaderboard") {
+                    // THE SECTION LEADERBOARD
+                    playQuestion.textContent = "Leaderboard after " + question.section;
+                    drawBoard(playAnswers, data.leaderboard, data.you, data.standing);
+                    if (data.standing) {
+                        var gain = data.standing.sectionPoints > 0 ? " (+" + data.standing.sectionPoints + " this section)" : "";
+                        playYours.textContent = "You are " + placeWord(data.standing.rank) + " with " + data.standing.points + " points" + gain;
+                    }
+                    showFeedback(data.feedback);
+                    showMessage("Waiting for the host to continue...", true);
+
+                } else if (data.state === "open" && !data.answered) {
                     // ANSWER NOW
                     showMessage("", false);
                     if (question.type === "choice") {
@@ -204,6 +238,7 @@ if (playBox) {
 
                 } else if (data.answered) {
                     playYours.textContent = "Your answer: " + describeAnswer(question, data.yourAnswer);
+                    showFeedback(data.feedback);
 
                 } else {
                     // The question is closed and this player did not answer

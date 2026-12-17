@@ -12,6 +12,12 @@ include "includes/functions.php";
 // WHO IS THIS? Read the secret token from the cookie and look the player up.
 $player = get_current_player($conn);
 
+// The winners' reveal has started
+if ($player && $player["Status"] == "results") {
+    header("Location: results.php");
+    exit;
+}
+
 // Not a player, or the room is over: back to the join page
 if (!$player || ($player["Status"] != "lobby" && $player["Status"] != "playing")) {
     if ($player) {

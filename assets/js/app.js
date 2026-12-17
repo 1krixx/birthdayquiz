@@ -114,6 +114,162 @@ function drawChips(container, names, myName) {
 
 
 // =====================================================================
+// SHARED HELPER 4: LEADERBOARD ROWS (Phase 8)
+// Draws a leaderboard inside "container".
+//   rows     = the top players from the server: { rank, name, points, sectionPoints }
+//   myName   = this player's name (highlighted), or "" on the host's screen
+//   standing = this player's own { rank, points, sectionPoints }, or null.
+//              If the player is not in the top rows, their own row is added at the end.
+// =====================================================================
+function placeWord(rank) {
+    if (rank === 1) { return "1st"; }
+    if (rank === 2) { return "2nd"; }
+    if (rank === 3) { return "3rd"; }
+    return rank + "th";
+}
+
+function makeBoardRow(rank, name, points, gain, isMe) {
+    var row = document.createElement("div");
+    row.className = "board-row" + (isMe ? " board-row-me" : "");
+
+    var rankBox = document.createElement("span");
+    rankBox.className = "board-rank";
+    rankBox.textContent = rank;
+
+    var nameBox = document.createElement("span");
+    nameBox.className = "board-name";
+    nameBox.textContent = name;               // textContent: a name can never run code
+
+    var pointsBox = document.createElement("span");
+    pointsBox.className = "board-points";
+    pointsBox.textContent = points + (gain > 0 ? "  +" + gain : "");
+
+    row.appendChild(rankBox);
+    row.appendChild(nameBox);
+    row.appendChild(pointsBox);
+    return row;
+}
+
+function drawBoard(container, rows, myName, standing) {
+    container.innerHTML = "";
+    var foundMe = false;
+
+    for (var i = 0; i < rows.length; i++) {
+        var isMe = (myName !== "" && rows[i].name === myName);
+        if (isMe) { foundMe = true; }
+        container.appendChild(makeBoardRow(rows[i].rank, rows[i].name, rows[i].points, rows[i].sectionPoints, isMe));
+    }
+
+    // A player outside the top rows still sees their own position
+    if (standing && !foundMe) {
+        var gap = document.createElement("div");
+        gap.className = "board-gap";
+        gap.textContent = "\u22EE";
+        container.appendChild(gap);
+        container.appendChild(makeBoardRow(standing.rank, myName, standing.points, standing.sectionPoints, true));
+    }
+}
+
+
+// =====================================================================
+// SHARED HELPER 5: CONFETTI (Phase 9)
+// Drops about 90 coloured pieces down the screen, once. The CSS in style.css animates them.
+// =====================================================================
+var confettiLaunched = false;
+
+function launchConfetti() {
+    if (confettiLaunched) {
+        return;
+    }
+    confettiLaunched = true;
+
+    var layer = document.createElement("div");
+    layer.className = "confetti-layer";
+    layer.setAttribute("aria-hidden", "true");
+
+    var colours = ["#ff4d8d", "#ffc93c", "#1fc8b6", "#6a2fd6", "#ffffff"];
+    for (var i = 0; i < 90; i++) {
+        var piece = document.createElement("span");
+        piece.className = "confetti-piece";
+        piece.style.left = (Math.random() * 100) + "%";
+        piece.style.background = colours[i % colours.length];
+        piece.style.animationDelay = (Math.random() * 2) + "s";
+        piece.style.animationDuration = (3 + Math.random() * 3) + "s";
+        layer.appendChild(piece);
+    }
+
+    document.body.appendChild(layer);
+    setTimeout(function () {
+        document.body.removeChild(layer);       // tidy up when the confetti has finished
+    }, 8000);
+}
+
+
+// =====================================================================
+// SHARED HELPER 6: THE PODIUM (Phase 9)
+// Draws the places the host has revealed so far. The server only sends revealed places.
+//   data.groups = revealed podium groups, each { rank, players: [{name, points}] }
+//   data.others = everyone else (or null until it is revealed)
+// A newly revealed higher place appears ABOVE the ones already showing.
+// =====================================================================
+function drawPodium(container, data) {
+
+    // Redraw only when something new was revealed
+    var key = data.step + "|" + data.groups.length + "|" + (data.others ? data.others.length : -1);
+    if (container.dataset.key === key) {
+        return;
+    }
+    container.dataset.key = key;
+    container.innerHTML = "";
+
+    var winnerShown = false;
+    var groups = data.groups.slice().sort(function (a, b) { return a.rank - b.rank; });
+
+    for (var i = 0; i < groups.length; i++) {
+        var group = groups[i];
+
+        var card = document.createElement("div");
+        card.className = "podium-card podium-rank-" + group.rank;
+
+        var title = document.createElement("div");
+        title.className = "podium-title";
+        if (group.rank === 1) {
+            title.textContent = "\uD83D\uDC51 " + (group.players.length > 1 ? "Winners!" : "Winner!");
+            winnerShown = true;
+        } else {
+            title.textContent = placeWord(group.rank) + " place" + (group.players.length > 1 ? " (tie)" : "");
+        }
+        card.appendChild(title);
+
+        for (var j = 0; j < group.players.length; j++) {
+            var line = document.createElement("div");
+            line.className = "podium-name";
+            line.textContent = group.players[j].name + " \u2013 " + group.players[j].points + " pts";
+            card.appendChild(line);
+        }
+        container.appendChild(card);
+    }
+
+    if (data.others && data.others.length > 0) {
+        var rest = document.createElement("div");
+        rest.className = "podium-card podium-others";
+        var restTitle = document.createElement("div");
+        restTitle.className = "podium-title";
+        restTitle.textContent = "Everyone else";
+        rest.appendChild(restTitle);
+        for (var k = 0; k < data.others.length; k++) {
+            rest.appendChild(makeBoardRow(data.others[k].rank, data.others[k].name, data.others[k].points, 0, false));
+        }
+        container.appendChild(rest);
+    }
+
+    if (winnerShown) {
+        launchConfetti();
+    }
+}
+
+
+// =====================================================================
 // THE ROOM CODE COUNTDOWN (host room page)
 // Counts down the seconds until the code expires, and shows a warning at zero.
 // =====================================================================

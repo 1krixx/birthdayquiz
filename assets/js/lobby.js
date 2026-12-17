@@ -28,6 +28,12 @@ if (lobbyBox) {
             return;
         }
 
+        // The winners' reveal has started
+        if (data.status === "results") {
+            window.location = "results.php";
+            return;
+        }
+
         // THE HOST STARTED THE GAME: go to the game screen
         if (data.status === "playing") {
             window.location = "play.php";
