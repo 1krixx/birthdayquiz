@@ -21,12 +21,13 @@ if (!isset($base))       { $base = ""; }
   <meta charset="utf-8">
   <!-- This line makes the page fit phone screens properly -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#c9a24a">
   <title><?php echo htmlspecialchars($page_title); ?> - Birthday Quiz</title>
 
-  <!-- Playful fonts from Google Fonts -->
+  <!-- Elegant fonts from Google Fonts: Great Vibes (script), Cinzel (capitals), Lora (text) -->
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;700&family=Stardos+Stencil:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cinzel:wght@400;700&family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&display=swap" rel="stylesheet">
 
   <!-- Bootstrap (layout and buttons), then OUR css, which loads second so it wins -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -42,7 +43,7 @@ if (!isset($base))       { $base = ""; }
   </div>
 
   <header class="top-bar text-center">
-    <span class="brand">&#127881; Birthday Quiz</span>
+    <span class="brand">&#10022; Birthday Quiz &#10022;</span>
     <?php if ($screen == "host") { ?>
       <span class="badge-host">HOST</span>
     <?php } ?>

@@ -41,7 +41,7 @@ include "includes/header.php";
 ?>
 
     <div class="text-center text-white mb-4">
-      <h1>And the winners are... &#127942;</h1>
+      <h1>And the winners are... &#10022;</h1>
       <p id="results-wait" class="lead mb-0">Watch the host's screen!</p>
     </div>
 

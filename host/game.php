@@ -171,7 +171,7 @@ include "../includes/header.php";
     <?php if ($is_playing) { ?>
 
       <div class="text-center">
-        <h1>Room <?php echo htmlspecialchars($room["RoomCode"]); ?></h1>
+        <h1>Room <span class="code-font"><?php echo htmlspecialchars($room["RoomCode"]); ?></span></h1>
         <p class="lead"><strong id="player-count">0</strong> players in the game</p>
       </div>
 

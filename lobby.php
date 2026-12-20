@@ -46,7 +46,7 @@ include "includes/header.php";
 ?>
 
     <div class="text-center text-white mb-4">
-      <h1>You're in, <?php echo htmlspecialchars($player["DisplayName"]); ?>! &#127881;</h1>
+      <h1>You're in, <?php echo htmlspecialchars($player["DisplayName"]); ?>! &#10022;</h1>
       <p class="lead mb-0">Room <strong><?php echo htmlspecialchars($player["RoomCode"]); ?></strong></p>
     </div>
 

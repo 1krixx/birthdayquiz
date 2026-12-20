@@ -89,7 +89,7 @@ include "../includes/header.php";
     <?php } else { ?>
 
       <div class="text-center">
-        <h1>And the winners are... &#127942;</h1>
+        <h1>And the winners are... &#10022;</h1>
       </div>
 
       <!-- data-api tells hostresults.js which page to ask for the live information -->

@@ -1,92 +1,258 @@
 /* =====================================================================
-   style.css: the look of the Birthday Quiz
+   style.css: the look of the Birthday Quiz  (ELEGANT WHITE AND GOLD, with Christmas touches)
 
-   Colours are stored as VARIABLES at the top, so the whole theme can be changed
-   by editing a few lines. var(--pink) means "use the colour called --pink".
+   THIS FILE REPLACES YOUR WHOLE assets/css/style.css. It contains everything from every
+   earlier phase too (lobby, answer buttons, leaderboard, podium, confetti, host pages...),
+   so do NOT paste the old "additions" files again.
+
+   The colours live in :root as variables, so the whole theme can be changed by editing
+   a few lines. var(--gold) means "use the colour called --gold".
+
+   PLAYER screens = white and gold (light).   HOST screens = deep evergreen and wine (dark).
+   They are clearly different on purpose.
    ===================================================================== */
+
 :root {
-  --purple: #6a2fd6;
-  --pink: #ff4d8d;
-  --yellow: #ffc93c;
-  --teal: #1fc8b6;
-  --ink: #2b1b4d;        /* dark text colour */
+  --gold: #c9a24a;          /* the main gold */
+  --gold-light: #f4de96;    /* pale gold, for shine */
+  --gold-deep: #8f6a1c;     /* dark gold, for edges and small text */
+  --ivory: #fffdf8;         /* almost white */
+  --cream: #fbf3df;         /* warm white */
+  --wine: #4a1a1a;          /* dark brown-red text, like the invitation */
+  --berry: #a3242b;         /* holly-berry red */
+  --evergreen: #1f4d3a;     /* Christmas green */
+  --ink: #4a1a1a;           /* normal text colour (kept under its old name) */
   --white: #ffffff;
+  /* the shiny gold used on titles and buttons */
+  --gold-shine: linear-gradient(180deg, #f6e1a0 0%, #d4aa4f 45%, #a67c24 100%);
 }
 
+/* ---------- FONTS ----------
+   Great Vibes = the flowing script (like "Daniella's")
+   Cinzel      = the elegant capitals (like "BIRTHDAY CRUISE")
+   Lora        = the easy-to-read text                                         */
 body {
-  font-family: "Nunito", Arial, sans-serif;
+  font-family: "Lora", Georgia, serif;
   color: var(--ink);
   min-height: 100vh;
   margin: 0;
+  position: relative;
 }
 
-h1, h2, h3, .brand, .btn-party {
-  font-family: "Fredoka", "Nunito", Arial, sans-serif;
+h1, .brand {
+  font-family: "Great Vibes", "Cinzel", cursive;
+  font-weight: 400;
+  line-height: 1.15;
+}
+h2, h3, h4, h5, .h2, .h3, .h4, .h5, .btn-party, .podium-title, .question-text, .room-code, .board-rank, .sheet-title, .written-who {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+}
+h1 { font-size: clamp(2.6rem, 11vw, 3.8rem); }
+h2, h3, h4, h5, .h2, .h3, .h4, .h5 { font-weight: 700 !important; }
+/* the room code inside a script heading is easier to read in capitals */
+.code-font { font-family: "Cinzel", Georgia, serif; font-weight: 700; letter-spacing: 3px; }
+
+/* Gold lettering on big script titles (the text is filled with a gold gradient).
+   Browsers that cannot do this simply show the plain gold colour. */
+h1, .brand {
+  color: var(--gold-deep);
+  background: linear-gradient(180deg, #ad8325 0%, #8a5f14 55%, #6b4a0f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.5));
 }
 
-/* ---------- PLAYER SCREENS: bright pink and purple ---------- */
+/* ---------- PLAYER SCREENS: white satin and gold ---------- */
 body.screen-player {
-  background: linear-gradient(160deg, var(--pink), var(--purple));
+  background:
+    radial-gradient(ellipse at 20% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 90% 40%, #f7ecd0 0%, rgba(247, 236, 208, 0) 55%),
+    linear-gradient(180deg, #fffdf8 0%, #fbf3df 100%);
+  background-attachment: fixed;
+  color: var(--wine);
 }
 
-/* ---------- HOST SCREENS: deep purple and teal, so they look clearly different ---------- */
+/* ---------- HOST SCREENS: deep evergreen and wine, so they look clearly different ---------- */
 body.screen-host {
-  background: linear-gradient(160deg, #2b1b4d, #0f6f68);
-  color: var(--white);
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(201, 162, 74, 0.18) 0%, rgba(201, 162, 74, 0) 50%),
+    linear-gradient(165deg, #2a0f12 0%, #3c1519 42%, #17372b 100%);
+  background-attachment: fixed;
+  color: var(--ivory);
 }
+/* headings on the dark host screens: a lighter, brighter gold */
+body.screen-host h1, body.screen-host .brand {
+  background: linear-gradient(180deg, #fff1bd 0%, #e6c36a 50%, #bd9232 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* ---------- THE GOLD FRAME AND CHRISTMAS CORNERS (fixed to the edges of the screen) ---------- */
+body::before {
+  content: "";
+  position: fixed;
+  top: 7px; left: 7px; right: 7px; bottom: 7px;
+  border: 2px solid var(--gold);
+  box-shadow: inset 0 0 0 4px transparent, inset 0 0 0 5px rgba(201, 162, 74, 0.55);
+  border-radius: 6px;
+  pointer-events: none;      /* clicks go straight through */
+  z-index: 3;
+}
+body::after {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 190 190%22 width=%22190%22 height=%22190%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2235%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff3c4%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23e2bb55%22/%3E%3Cstop offset=%221%22 stop-color=%22%239a7420%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform=%22matrix(1 0 0 1 0 0)%22%3E%3Cg transform=%22translate(0 40) rotate(22)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(40 0) rotate(68)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(0 12) rotate(38)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L70 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3C/g%3E%3Cg transform=%22translate(6 70) rotate(52) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(70 8) rotate(38) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(10 48) rotate(30) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(48 12) rotate(58) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(52 52) scale(1.15)%22%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(0)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(45)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(90)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(135)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(180)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(225)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(270)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(315)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Ccircle r=%229%22 fill=%22%23e0b84f%22/%3E%3Ccircle r=%225%22 fill=%22%23f6dc8a%22/%3E%3Ccircle cx=%22-3%22 cy=%22-2%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3Ccircle cx=%223%22 cy=%222%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3C/g%3E%3Ccircle cx=%2292%22 cy=%2260%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2290.05%22 cy=%2258.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%22100%22 cy=%2269%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2298.35%22 cy=%2267.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2260%22 cy=%2296%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2258.05%22 cy=%2294.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2269%22 cy=%22104%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2267.35%22 cy=%22102.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2286%22 cy=%2272%22 r=%225%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2284.5%22 cy=%2270.5%22 r=%221.5%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Cg%3E%3Cpath d=%22M122 -16 L122 10%22 stroke=%22%23c9a24a%22 stroke-width=%221.6%22/%3E%3Crect x=%22118%22 y=%225%22 width=%228%22 height=%226%22 rx=%221.5%22 fill=%22%23b8892b%22/%3E%3Ccircle cx=%22122%22 cy=%2226%22 r=%2216%22 fill=%22url(%23g)%22 stroke=%22%239a7420%22 stroke-width=%221%22/%3E%3Cpath d=%22M109 23 Q122 31 135 23%22 stroke=%22%23fff3c4%22 stroke-width=%221.5%22 fill=%22none%22 opacity=%22.8%22/%3E%3Ccircle cx=%22117%22 cy=%2220%22 r=%223%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/g%3E%3Cpath transform=%22translate(110 100) scale(0.8)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(150 64) scale(0.55)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(70 140) scale(0.6)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(18 100) scale(0.7)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(104 22) scale(0.5)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23fff3c4%22/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 190 190%22 width=%22190%22 height=%22190%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2235%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff3c4%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23e2bb55%22/%3E%3Cstop offset=%221%22 stop-color=%22%239a7420%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform=%22matrix(-1 0 0 1 190 0)%22%3E%3Cg transform=%22translate(0 40) rotate(22)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(40 0) rotate(68)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(0 12) rotate(38)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L70 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3C/g%3E%3Cg transform=%22translate(6 70) rotate(52) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(70 8) rotate(38) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(10 48) rotate(30) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(48 12) rotate(58) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(52 52) scale(1.15)%22%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(0)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(45)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(90)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(135)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(180)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(225)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(270)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(315)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Ccircle r=%229%22 fill=%22%23e0b84f%22/%3E%3Ccircle r=%225%22 fill=%22%23f6dc8a%22/%3E%3Ccircle cx=%22-3%22 cy=%22-2%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3Ccircle cx=%223%22 cy=%222%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3C/g%3E%3Ccircle cx=%2292%22 cy=%2260%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2290.05%22 cy=%2258.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%22100%22 cy=%2269%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2298.35%22 cy=%2267.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2260%22 cy=%2296%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2258.05%22 cy=%2294.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2269%22 cy=%22104%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2267.35%22 cy=%22102.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2286%22 cy=%2272%22 r=%225%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2284.5%22 cy=%2270.5%22 r=%221.5%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Cg%3E%3Cpath d=%22M122 -16 L122 10%22 stroke=%22%23c9a24a%22 stroke-width=%221.6%22/%3E%3Crect x=%22118%22 y=%225%22 width=%228%22 height=%226%22 rx=%221.5%22 fill=%22%23b8892b%22/%3E%3Ccircle cx=%22122%22 cy=%2226%22 r=%2216%22 fill=%22url(%23g)%22 stroke=%22%239a7420%22 stroke-width=%221%22/%3E%3Cpath d=%22M109 23 Q122 31 135 23%22 stroke=%22%23fff3c4%22 stroke-width=%221.5%22 fill=%22none%22 opacity=%22.8%22/%3E%3Ccircle cx=%22117%22 cy=%2220%22 r=%223%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/g%3E%3Cpath transform=%22translate(110 100) scale(0.8)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(150 64) scale(0.55)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(70 140) scale(0.6)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(18 100) scale(0.7)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(104 22) scale(0.5)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23fff3c4%22/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 190 190%22 width=%22190%22 height=%22190%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2235%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff3c4%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23e2bb55%22/%3E%3Cstop offset=%221%22 stop-color=%22%239a7420%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform=%22matrix(1 0 0 -1 0 190)%22%3E%3Cg transform=%22translate(0 40) rotate(22)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(40 0) rotate(68)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(0 12) rotate(38)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L70 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3C/g%3E%3Cg transform=%22translate(6 70) rotate(52) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(70 8) rotate(38) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(10 48) rotate(30) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(48 12) rotate(58) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(52 52) scale(1.15)%22%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(0)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(45)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(90)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(135)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(180)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(225)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(270)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(315)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Ccircle r=%229%22 fill=%22%23e0b84f%22/%3E%3Ccircle r=%225%22 fill=%22%23f6dc8a%22/%3E%3Ccircle cx=%22-3%22 cy=%22-2%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3Ccircle cx=%223%22 cy=%222%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3C/g%3E%3Ccircle cx=%2292%22 cy=%2260%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2290.05%22 cy=%2258.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%22100%22 cy=%2269%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2298.35%22 cy=%2267.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2260%22 cy=%2296%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2258.05%22 cy=%2294.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2269%22 cy=%22104%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2267.35%22 cy=%22102.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2286%22 cy=%2272%22 r=%225%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2284.5%22 cy=%2270.5%22 r=%221.5%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Cg%3E%3Cpath d=%22M122 -16 L122 10%22 stroke=%22%23c9a24a%22 stroke-width=%221.6%22/%3E%3Crect x=%22118%22 y=%225%22 width=%228%22 height=%226%22 rx=%221.5%22 fill=%22%23b8892b%22/%3E%3Ccircle cx=%22122%22 cy=%2226%22 r=%2216%22 fill=%22url(%23g)%22 stroke=%22%239a7420%22 stroke-width=%221%22/%3E%3Cpath d=%22M109 23 Q122 31 135 23%22 stroke=%22%23fff3c4%22 stroke-width=%221.5%22 fill=%22none%22 opacity=%22.8%22/%3E%3Ccircle cx=%22117%22 cy=%2220%22 r=%223%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/g%3E%3Cpath transform=%22translate(110 100) scale(0.8)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(150 64) scale(0.55)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(70 140) scale(0.6)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(18 100) scale(0.7)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(104 22) scale(0.5)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23fff3c4%22/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 190 190%22 width=%22190%22 height=%22190%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22 cx=%2235%25%22 cy=%2230%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff3c4%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23e2bb55%22/%3E%3Cstop offset=%221%22 stop-color=%22%239a7420%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform=%22matrix(-1 0 0 -1 190 190)%22%3E%3Cg transform=%22translate(0 40) rotate(22)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(40 0) rotate(68)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L95 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3Cpath d=%22M71 0 L80 -8%22/%3E%3Cpath d=%22M71 0 L80 8%22/%3E%3Cpath d=%22M80 0 L89 -8%22/%3E%3Cpath d=%22M80 0 L89 8%22/%3E%3Cpath d=%22M89 0 L98 -8%22/%3E%3Cpath d=%22M89 0 L98 8%22/%3E%3C/g%3E%3Cg transform=%22translate(0 12) rotate(38)%22 stroke=%22%232d6a4a%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 fill=%22none%22%3E%3Cpath d=%22M0 0 L70 0%22/%3E%3Cpath d=%22M8 0 L17 -8%22/%3E%3Cpath d=%22M8 0 L17 8%22/%3E%3Cpath d=%22M17 0 L26 -8%22/%3E%3Cpath d=%22M17 0 L26 8%22/%3E%3Cpath d=%22M26 0 L35 -8%22/%3E%3Cpath d=%22M26 0 L35 8%22/%3E%3Cpath d=%22M35 0 L44 -8%22/%3E%3Cpath d=%22M35 0 L44 8%22/%3E%3Cpath d=%22M44 0 L53 -8%22/%3E%3Cpath d=%22M44 0 L53 8%22/%3E%3Cpath d=%22M53 0 L62 -8%22/%3E%3Cpath d=%22M53 0 L62 8%22/%3E%3Cpath d=%22M62 0 L71 -8%22/%3E%3Cpath d=%22M62 0 L71 8%22/%3E%3C/g%3E%3Cg transform=%22translate(6 70) rotate(52) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(70 8) rotate(38) scale(0.95)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(10 48) rotate(30) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(48 12) rotate(58) scale(0.8)%22%3E%3Cpath d=%22M0 0 C10 -14 26 -16 40 -9 C52 -15 66 -10 74 0 C66 10 52 15 40 9 C26 16 10 14 0 0Z%22 fill=%22%232d6a4a%22 stroke=%22%231d4a33%22 stroke-width=%221%22/%3E%3Cpath d=%22M2 0 L68 0%22 stroke=%22%23d9b45a%22 stroke-width=%221.3%22 fill=%22none%22/%3E%3C/g%3E%3Cg transform=%22translate(52 52) scale(1.15)%22%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(0)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(45)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(90)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(135)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(180)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(225)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(270)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Cellipse cx=%220%22 cy=%22-22%22 rx=%2211%22 ry=%2224%22 transform=%22rotate(315)%22 fill=%22%23fffdf6%22 stroke=%22%23d6c08a%22 stroke-width=%221.2%22/%3E%3Ccircle r=%229%22 fill=%22%23e0b84f%22/%3E%3Ccircle r=%225%22 fill=%22%23f6dc8a%22/%3E%3Ccircle cx=%22-3%22 cy=%22-2%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3Ccircle cx=%223%22 cy=%222%22 r=%221.6%22 fill=%22%239a7420%22/%3E%3C/g%3E%3Ccircle cx=%2292%22 cy=%2260%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2290.05%22 cy=%2258.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%22100%22 cy=%2269%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2298.35%22 cy=%2267.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2260%22 cy=%2296%22 r=%226.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2258.05%22 cy=%2294.05%22 r=%221.95%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2269%22 cy=%22104%22 r=%225.5%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2267.35%22 cy=%22102.35%22 r=%221.65%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Ccircle cx=%2286%22 cy=%2272%22 r=%225%22 fill=%22%23b1272e%22/%3E%3Ccircle cx=%2284.5%22 cy=%2270.5%22 r=%221.5%22 fill=%22%23f4a5a5%22 opacity=%22.8%22/%3E%3Cg%3E%3Cpath d=%22M122 -16 L122 10%22 stroke=%22%23c9a24a%22 stroke-width=%221.6%22/%3E%3Crect x=%22118%22 y=%225%22 width=%228%22 height=%226%22 rx=%221.5%22 fill=%22%23b8892b%22/%3E%3Ccircle cx=%22122%22 cy=%2226%22 r=%2216%22 fill=%22url(%23g)%22 stroke=%22%239a7420%22 stroke-width=%221%22/%3E%3Cpath d=%22M109 23 Q122 31 135 23%22 stroke=%22%23fff3c4%22 stroke-width=%221.5%22 fill=%22none%22 opacity=%22.8%22/%3E%3Ccircle cx=%22117%22 cy=%2220%22 r=%223%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/g%3E%3Cpath transform=%22translate(110 100) scale(0.8)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(150 64) scale(0.55)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(70 140) scale(0.6)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(18 100) scale(0.7)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23e8c766%22/%3E%3Cpath transform=%22translate(104 22) scale(0.5)%22 d=%22M0 -10 L2.2 -2.2 L10 0 L2.2 2.2 L0 10 L-2.2 2.2 L-10 0 L-2.2 -2.2Z%22 fill=%22%23fff3c4%22/%3E%3C/g%3E%3C/svg%3E");
+  background-position: left top, right top, left bottom, right bottom;
+  background-repeat: no-repeat;
+  background-size: 100px 100px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.95;
+}
+@media (min-width: 768px) {
+  body::after { background-size: 190px 190px; }
+}
+
+/* ---------- SPARKLES drifting down slowly, like the shimmering invitation ---------- */
+html::before {
+  content: "";
+  position: fixed;
+  top: -300px; left: 0; right: 0; bottom: 0;
+  background-image:
+    radial-gradient(circle, rgba(201, 162, 74, 0.55) 0 1.6px, transparent 2.4px),
+    radial-gradient(circle, rgba(201, 162, 74, 0.35) 0 1.2px, transparent 2px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 1.6px, transparent 2.4px);
+  background-size: 300px 300px, 210px 210px, 170px 170px;
+  background-position: 30px 40px, 120px 150px, 80px 220px;
+  animation: sparkle-drift 40s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+@keyframes sparkle-drift {
+  from { transform: translateY(0); }
+  to   { transform: translateY(300px); }   /* exactly one tile: the loop has no jump */
+}
+
+/* ---------- PAGE CONTENT SITS ABOVE THE SPARKLES AND CORNERS ---------- */
+.top-bar, main, footer { position: relative; z-index: 4; }
 
 /* ---------- TOP BAR ---------- */
 .top-bar {
-  padding: 12px;
-  background: rgba(0, 0, 0, 0.18);
-  color: var(--white);
+  padding: 10px 12px 6px;
+  background: rgba(255, 255, 255, 0.55);
+  border-bottom: 2px solid var(--gold);
+  box-shadow: 0 2px 0 rgba(201, 162, 74, 0.35);
+  color: var(--wine);
 }
+body.screen-host .top-bar { background: rgba(0, 0, 0, 0.35); }
 .brand {
-  font-size: 1.4rem;
-  font-weight: 700;
+  font-size: 2.1rem;
 }
 .badge-host {
   margin-left: 10px;
-  padding: 3px 10px;
+  padding: 3px 12px;
   border-radius: 20px;
-  background: var(--yellow);
-  color: var(--ink);
+  background: var(--gold-shine);
+  border: 1px solid var(--gold-deep);
+  color: var(--wine);
+  font-family: "Cinzel", Georgia, serif;
   font-weight: 700;
   font-size: 0.8rem;
+  letter-spacing: 2px;
+  -webkit-text-fill-color: var(--wine);
 }
 
-/* ---------- THE WHITE CARD THAT HOLDS FORMS ---------- */
+/* ---------- THE CARD THAT HOLDS FORMS (ivory, with a double gold border) ---------- */
 .party-card {
   max-width: 460px;
   margin: 0 auto;
   padding: 28px 24px;
-  background: var(--white);
-  color: var(--ink);
-  border-radius: 24px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  background: var(--ivory);
+  color: var(--wine);
+  border: 2px solid var(--gold);
+  border-radius: 22px;
+  box-shadow: 0 0 0 5px var(--ivory), 0 0 0 6.5px rgba(201, 162, 74, 0.7), 0 14px 30px rgba(60, 20, 20, 0.22);
 }
+/* wider cards for host lists */
+.screen-host .party-card { max-width: 720px; }
+/* a little gold divider under card headings */
+.party-card h2 { color: var(--wine); }
+.party-card hr { border-color: var(--gold); opacity: 0.6; }
 
-/* ---------- BIG FRIENDLY BUTTON ---------- */
+/* ---------- BIG GOLD BUTTON (like the gold ribbons on the invitation) ---------- */
 .btn-party {
+  display: block;
   width: 100%;
   padding: 14px;
-  font-size: 1.3rem;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--yellow);
-  border: none;
-  border-radius: 16px;
+  font-size: 1.15rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--wine);
+  background: var(--gold-shine);
+  border: 2px solid var(--gold-deep);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 10px rgba(143, 106, 28, 0.35);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .btn-party:hover {
+  color: var(--wine);
   transform: translateY(-2px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 8px 16px rgba(143, 106, 28, 0.4);
 }
-.btn-party:active {
-  transform: scale(0.97);
+.btn-party:active { transform: scale(0.97); }
+.btn-party small { text-transform: none; letter-spacing: 0; font-family: "Lora", serif; font-weight: 600; }
+
+/* ---------- BOOTSTRAP BUTTONS re-coloured to match the theme ---------- */
+.btn { font-family: "Cinzel", Georgia, serif; font-weight: 700; letter-spacing: 0.5px; border-radius: 12px; }
+.btn-primary, .btn-success {
+  --bs-btn-bg: var(--evergreen); --bs-btn-border-color: #163a2b; --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #2a6a50; --bs-btn-hover-border-color: #163a2b; --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #163a2b; --bs-btn-active-border-color: #163a2b;
+  --bs-btn-disabled-bg: #5c7f70; --bs-btn-disabled-border-color: #5c7f70;
 }
+.btn-warning, .btn-info {
+  --bs-btn-bg: #d9b552; --bs-btn-border-color: var(--gold-deep); --bs-btn-color: var(--wine);
+  --bs-btn-hover-bg: #e6c870; --bs-btn-hover-border-color: var(--gold-deep); --bs-btn-hover-color: var(--wine);
+  --bs-btn-active-bg: #c9a24a; --bs-btn-active-border-color: var(--gold-deep); --bs-btn-active-color: var(--wine);
+}
+.btn-danger {
+  --bs-btn-bg: var(--berry); --bs-btn-border-color: #7c1a20;
+  --bs-btn-hover-bg: #8f1f26; --bs-btn-hover-border-color: #7c1a20;
+  --bs-btn-active-bg: #7c1a20; --bs-btn-active-border-color: #7c1a20;
+}
+/* outline buttons: gold edge. On the DARK host screens the text is ivory, on the LIGHT player screens it is wine. */
+.btn-outline-light, .btn-outline-secondary, .btn-outline-primary, .btn-outline-success {
+  --bs-btn-color: var(--gold-deep); --bs-btn-border-color: var(--gold);
+  --bs-btn-hover-bg: var(--gold); --bs-btn-hover-border-color: var(--gold-deep); --bs-btn-hover-color: var(--wine);
+  --bs-btn-active-bg: var(--gold); --bs-btn-active-border-color: var(--gold-deep); --bs-btn-active-color: var(--wine);
+  --bs-btn-disabled-color: #a99a78; --bs-btn-disabled-border-color: #d9cfb5;
+}
+.btn-outline-danger { --bs-btn-color: var(--berry); --bs-btn-border-color: var(--berry); --bs-btn-hover-bg: var(--berry); --bs-btn-hover-border-color: var(--berry); }
+.btn-outline-warning { --bs-btn-color: var(--gold-deep); --bs-btn-border-color: var(--gold); --bs-btn-hover-bg: var(--gold); --bs-btn-hover-color: var(--wine); --bs-btn-hover-border-color: var(--gold-deep); }
+body.screen-host .btn-outline-light,
+body.screen-host .btn-outline-secondary { --bs-btn-color: var(--gold-light); --bs-btn-border-color: var(--gold); }
+body.screen-host .btn-outline-light:hover { color: var(--wine); }
+/* text links that used to be white */
+body.screen-player .text-white, body.screen-player a.text-white { color: var(--wine) !important; }
+body.screen-player a.text-white { text-decoration-color: var(--gold); }
+body.screen-host a.text-white { color: var(--gold-light) !important; }
 
 /* ---------- BIG INPUT BOXES (easy to tap on a phone) ---------- */
+.form-control, .form-select {
+  font-family: "Lora", Georgia, serif;
+  background-color: #fffefb;
+  border: 2px solid #dcc78d;
+  color: var(--wine);
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 0.25rem rgba(201, 162, 74, 0.3);
+  background-color: #fff;
+}
 .big-input {
   padding: 14px;
   font-size: 1.3rem;
@@ -98,53 +264,59 @@ body.screen-host {
   text-transform: uppercase;
   letter-spacing: 0.4rem;
   font-weight: 700;
+  font-family: "Cinzel", Georgia, serif;
 }
+.form-label { font-family: "Cinzel", Georgia, serif; font-weight: 700; letter-spacing: 0.5px; }
 
-/* ---------- THE ROOM CODE ON THE HOST SCREEN (used in Phase 3) ---------- */
+/* ---------- THE ROOM CODE ON THE HOST SCREEN ---------- */
 .room-code {
-  font-family: "Fredoka", Arial, sans-serif;
   font-size: clamp(3rem, 14vw, 7rem);
-  font-weight: 700;
   letter-spacing: 0.5rem;
-  color: var(--yellow);
+  background: linear-gradient(180deg, #fff1bd 0%, #e6c36a 50%, #bd9232 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--gold-light);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
-
-footer {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-/* People who turn off animations on their device get none */
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
-}
-/* ---------- A ROOM CODE THAT HAS EXPIRED ---------- */
+/* the code stops working: faded and crossed out */
 .code-expired {
   opacity: 0.35;
   text-decoration: line-through;
   transition: opacity 0.3s ease;
 }
-/* ---------- PLAYER NAME TAGS ---------- */
-.player-chip {
-  display: inline-block;
-  margin: 4px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: var(--teal);
-  color: var(--ink);
+
+footer { color: var(--gold-deep); font-style: italic; padding-bottom: 70px !important; }
+body.screen-host footer { color: var(--gold-light); }
+a:not(.btn):not(.btn-party) { color: var(--gold-deep); }
+body.screen-host a:not(.btn):not(.btn-party) { color: var(--gold-light); }
+body.screen-host .party-card a:not(.btn):not(.btn-party) { color: var(--gold-deep); }
+.text-muted { color: #7a6a5a !important; }
+body.screen-host .text-muted { color: #c9bfa8 !important; }
+.party-card .text-muted, body.screen-host .party-card .text-muted { color: #7a6a5a !important; }
+.lead { font-style: italic; }
+
+/* ---------- CONNECTION PROBLEM BANNER ---------- */
+.connection-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 2000;
+  padding: 10px;
+  text-align: center;
+  background: var(--berry);
+  color: #fff;
   font-weight: 700;
-  animation: chip-pop 0.3s ease;
 }
-.player-chip-me { background: var(--yellow); }
-@keyframes chip-pop {
-  from { transform: scale(0.6); opacity: 0; }
-  to   { transform: scale(1);   opacity: 1; }
-}
+
+/* ---------- PROGRESS BAR ---------- */
+.progress { background-color: #efe4c4; border: 1px solid #dcc78d; }
+.progress-bar { background: var(--gold-shine); color: var(--wine); }
 
 /* ---------- WAITING DOTS ---------- */
 .waiting-dots span {
   font-size: 2rem;
   margin: 0 4px;
-  color: var(--purple);
+  color: var(--gold);
   animation: dot-blink 1.4s infinite both;
 }
 .waiting-dots span:nth-child(2) { animation-delay: 0.2s; }
@@ -154,47 +326,50 @@ footer {
   40% { opacity: 1; }
 }
 
-/* ---------- RED BAR WHEN THE CONNECTION IS LOST ---------- */
-.connection-banner {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 2000;
-  padding: 10px;
-  text-align: center;
-  background: #dc3545;
-  color: #fff;
+/* ---------- NAME TAGS (the lobby) ---------- */
+.player-chip {
+  display: inline-block;
+  margin: 4px;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: var(--cream);
+  border: 1.5px solid var(--gold);
+  color: var(--wine);
   font-weight: 700;
+  animation: chip-pop 0.3s ease;
 }
-/* ---------- QUESTION SCREENS ---------- */
-.question-text { font-family: "Fredoka", Arial, sans-serif; }
+.player-chip-me { background: var(--gold-shine); border-color: var(--gold-deep); }
+@keyframes chip-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
 
+/* ---------- QUESTIONS AND ANSWER BUTTONS ---------- */
+.question-text { color: var(--wine); }
+.your-answer { font-weight: 700; }
 .answer-btn {
   display: block;
   width: 100%;
   margin: 10px 0;
   padding: 18px 14px;
-  font-family: "Fredoka", Arial, sans-serif;
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 1px;
   color: #fff;
-  border: none;
-  border-radius: 16px;
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.15), 0 4px 10px rgba(60, 20, 20, 0.25);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.answer-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25); }
+.answer-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2), 0 8px 16px rgba(60, 20, 20, 0.3); }
 .answer-btn:active:not(:disabled) { transform: scale(0.97); }
 .answer-btn:disabled { opacity: 0.55; }
-
-.answer-btn-1 { background: #e21b3c; }
-.answer-btn-2 { background: #1368ce; }
-.answer-btn-3 { background: #b87500; }
-.answer-btn-4 { background: #26890c; }
-
-.your-answer { font-weight: 700; }
-/* =====================================================================
-   style_additions.css: add EVERYTHING below to the bottom of assets/css/style.css
-   (Phases 8 and 9: leaderboards, the podium and the confetti)
-   ===================================================================== */
+/* four rich festive colours (white text on every one is easy to read) */
+.answer-btn-1 { background: linear-gradient(180deg, #b32a34, #8a1b25); }   /* holly-berry red */
+.answer-btn-2 { background: linear-gradient(180deg, #2a6a50, #1b4733); }   /* evergreen */
+.answer-btn-3 { background: linear-gradient(180deg, #a8812c, #7e5c14); }   /* deep gold */
+.answer-btn-4 { background: linear-gradient(180deg, #2b5a7a, #1b3d57); }   /* winter blue */
 
 /* ---------- LEADERBOARD ---------- */
 .board-list { text-align: left; }
@@ -204,45 +379,43 @@ footer {
   gap: 12px;
   margin: 6px 0;
   padding: 10px 14px;
-  border-radius: 14px;
-  background: #f3effc;
-  color: var(--ink);
+  border-radius: 12px;
+  background: var(--cream);
+  border: 1px solid #e4d2a0;
+  border-left: 6px solid var(--gold);
+  color: var(--wine);
   font-weight: 700;
 }
-.board-row-me { background: var(--yellow); }
+.board-row-me { background: linear-gradient(90deg, #f6e3a3, #fbf0cb); border-color: var(--gold-deep); }
 .board-rank {
   min-width: 2rem;
-  font-family: "Fredoka", Arial, sans-serif;
   font-size: 1.2rem;
-  color: var(--purple);
+  color: var(--gold-deep);
 }
-.board-name { flex: 1; word-break: break-word; }
+.board-name { flex: 1; word-break: break-word; text-align: left; }
 .board-points { white-space: nowrap; }
-.board-gap { text-align: center; color: #999; line-height: 1; }
+.board-gap { text-align: center; color: #a99a78; line-height: 1; }
 
 /* ---------- THE PODIUM ---------- */
 .podium { max-width: 520px; margin: 0 auto; }
 .podium-card {
   margin: 14px 0;
   padding: 18px;
-  border-radius: 20px;
+  border-radius: 18px;
   text-align: center;
-  color: var(--ink);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  color: var(--wine);
+  border: 2px solid var(--gold-deep);
+  box-shadow: 0 8px 20px rgba(60, 20, 20, 0.25);
   animation: podium-in 0.6s ease;
 }
-.podium-title {
-  font-family: "Fredoka", Arial, sans-serif;
-  font-size: 1.5rem;
-  font-weight: 700;
-}
+.podium-title { font-size: 1.5rem; }
 .podium-name { font-size: 1.3rem; font-weight: 700; margin-top: 4px; word-break: break-word; }
-.podium-rank-1 { background: linear-gradient(135deg, #ffe27a, #ffc93c); transform: scale(1.04); }
+.podium-rank-1 { background: linear-gradient(135deg, #fff1bd, #e2b84e 55%, #c9962b); transform: scale(1.04); box-shadow: 0 0 0 4px rgba(244, 222, 150, 0.6), 0 10px 26px rgba(143, 106, 28, 0.5); }
 .podium-rank-1 .podium-title { font-size: 2.2rem; }
 .podium-rank-1 .podium-name { font-size: 1.7rem; }
-.podium-rank-2 { background: linear-gradient(135deg, #f1f1f5, #c9cbd6); }
-.podium-rank-3 { background: linear-gradient(135deg, #f0c9a2, #cd8f5a); }
-.podium-others { background: #ffffff; text-align: left; }
+.podium-rank-2 { background: linear-gradient(135deg, #fafafc, #d7d9e2 60%, #b9bcc9); }
+.podium-rank-3 { background: linear-gradient(135deg, #f6d9b8, #d49a62 60%, #b87a44); }
+.podium-others { background: var(--ivory); text-align: left; }
 .podium-others .podium-title { text-align: center; margin-bottom: 8px; }
 @keyframes podium-in {
   from { transform: translateY(-30px) scale(0.9); opacity: 0; }
@@ -271,7 +444,125 @@ footer {
   to { transform: translateY(105vh) rotate(720deg); }
 }
 
-/* People who turn off animations on their device get no confetti */
+/* ---------- THE GAME SHEET HEADING (boxed, like the printed sheets and the invitation) ---------- */
+.sheet-head { color: var(--wine); }
+body.screen-host .sheet-head { color: var(--ivory); }
+.sheet-title {
+  display: block;
+  margin: 0 0 12px 0;
+  padding: 12px 12px;
+  border: 3px solid var(--gold);
+  outline: 2px solid var(--ivory);
+  outline-offset: -8px;
+  border-radius: 6px;
+  background: var(--ivory);
+  box-shadow: 0 0 0 1px var(--gold-deep), 0 6px 14px rgba(60, 20, 20, 0.18);
+  color: var(--wine);
+  -webkit-text-fill-color: var(--wine);
+  font-size: clamp(1.4rem, 6.5vw, 2.3rem);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  line-height: 1.15;
+  background-image: none;
+  filter: none;
+}
+.sheet-title-small { font-size: clamp(1.1rem, 5vw, 1.6rem); }
+.sheet-instructions {
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.3px;
+}
+.sheet-progress {
+  display: inline-block;
+  padding: 3px 18px;
+  border-radius: 20px;
+  background: var(--gold-shine);
+  border: 1px solid var(--gold-deep);
+  color: var(--wine);
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+/* the double gold line with a little star in the middle */
+.double-rule {
+  position: relative;
+  height: 7px;
+  margin: 12px 0 4px;
+  border-top: 2px solid var(--gold);
+  border-bottom: 2px solid var(--gold);
+}
+.double-rule::after {
+  content: "\2746";
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -52%);
+  padding: 0 10px;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--gold-deep);
+  background: var(--cream);
+}
+body.screen-host .double-rule::after { background: #321417; color: var(--gold-light); }
+.sheet-title-small.h4 { font-size: 1.3rem; }
+
+/* ---------- WRITTEN FORMS (wishes and guest book) ---------- */
+.sheet-label { display: block; font-family: "Cinzel", Georgia, serif; font-weight: 700; margin-bottom: 2px; }
+.sheet-line {
+  border: 0;
+  border-bottom: 2px solid var(--gold);
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0;
+  font-size: 1.1rem;
+  font-style: italic;
+}
+.sheet-line:focus { box-shadow: none; border-color: var(--gold-deep); background: transparent; }
+.sheet-box { border: 2px solid var(--gold); border-radius: 8px; font-size: 1.05rem; }
+
+/* ---------- THE ANSWER KEY, ORDER AND REVIEW PAGES (host) ---------- */
+.key-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ecdfba; }
+.key-label { flex: 1 1 220px; font-weight: 700; color: var(--wine); }
+.key-input { flex: 1 1 220px; }
+.order-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid #ecdfba; color: var(--wine); }
+.order-title { font-weight: 700; font-size: 1.1rem; }
+.order-skipped { opacity: 0.55; }
+.order-buttons { display: flex; gap: 6px; }
+
+.review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #ecdfba; color: var(--wine); }
+.review-who { flex: 0 0 190px; }
+.review-answer { flex: 1 1 200px; font-size: 1.15rem; font-weight: 700; word-break: break-word; }
+.review-buttons { flex: 0 0 auto; }
+
+/* ---------- WRITTEN RESPONSES (host) ---------- */
+.written-card {
+  margin: 0 0 16px 0;
+  padding: 16px 20px;
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  background: var(--ivory);
+  box-shadow: 0 0 0 4px var(--ivory), 0 0 0 5px rgba(201, 162, 74, 0.6);
+  color: var(--wine);
+}
+.written-who { font-size: 1.15rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; color: var(--gold-deep); }
+.written-line { margin: 0 0 8px 0; word-break: break-word; }
+.written-label { font-weight: 800; }
+.written-love { margin: 8px 0 0 0; font-style: italic; font-weight: 700; }
+/* Big text mode, for a projector or large screen */
+.written-big .written-card { padding: 28px 34px; }
+.written-big .written-line, .written-big .written-love { font-size: 1.9rem; line-height: 1.35; }
+.written-big .written-who { font-size: 2rem; }
+
+/* People who turn off animations on their device get none (and no confetti or sparkles) */
 @media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
   .confetti-layer { display: none; }
+  html::before { display: none; }
+}
+
+@media print {
+  html::before, body::before, body::after { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .top-bar, .btn, .connection-banner { display: none !important; }
+  .written-card { break-inside: avoid; box-shadow: none; }
 }

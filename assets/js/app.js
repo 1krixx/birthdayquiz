@@ -187,7 +187,7 @@ function launchConfetti() {
     layer.className = "confetti-layer";
     layer.setAttribute("aria-hidden", "true");
 
-    var colours = ["#ff4d8d", "#ffc93c", "#1fc8b6", "#6a2fd6", "#ffffff"];
+    var colours = ["#d4aa4f", "#f4de96", "#ffffff", "#b32a34", "#2a6a50", "#c9a24a"];     // gold, pale gold, white, berry red, evergreen
     for (var i = 0; i < 90; i++) {
         var piece = document.createElement("span");
         piece.className = "confetti-piece";
