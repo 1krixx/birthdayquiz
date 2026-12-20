@@ -123,6 +123,15 @@ include "../includes/header.php";
       <div class="alert alert-warning text-center">You need at least one player in the room to start the game.</div>
     <?php } ?>
 
+    <?php if (isset($_GET["error"]) && $_GET["error"] == "nokey") { ?>
+      <div class="alert alert-warning text-center">The answer key is not complete yet, so the game cannot start.
+        <a href="answerkey.php">Open the answer key</a> to see what is missing.</div>
+    <?php } ?>
+
+    <?php if (isset($_GET["error"]) && $_GET["error"] == "nogames") { ?>
+      <div class="alert alert-warning text-center">There are no games to play. <a href="gameorder.php">Check the order of the games</a>.</div>
+    <?php } ?>
+
     <?php if (isset($_GET["newcode"])) { ?>
       <div class="alert alert-success text-center">A new code was made. It lasts 15 minutes.</div>
     <?php } ?>
@@ -203,6 +212,12 @@ include "../includes/header.php";
         <button type="submit" id="start-button" class="btn btn-success btn-lg" <?php if ($player_count == 0) { echo "disabled"; } ?>>Start game</button>
         <p id="start-hint" class="small mt-2 mb-0 <?php if ($player_count > 0) { echo 'd-none'; } ?>">Waiting for at least one player to join.</p>
       </form>
+
+      <p class="small mb-0">
+        <a href="answerkey.php" class="text-white">Answer key</a> &middot;
+        <a href="gameorder.php" class="text-white">Order of the games</a> &middot;
+        <a href="responses.php?id=<?php echo $room["RoomID"]; ?>" target="_blank" class="text-white">Written responses</a>
+      </p>
 
     </div>
 

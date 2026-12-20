@@ -69,6 +69,11 @@ include "includes/header.php";
       </form>
     </div>
 
+    <!-- While waiting, guests can already write their wishes (this never affects the score) -->
+    <p class="text-center mt-3">
+      <a href="written.php" class="btn btn-outline-light">&#9997;&#65039; Wishes and Guest Book</a>
+    </p>
+
 <?php
 include "includes/footer.php";
 ?>

@@ -1,11 +1,13 @@
 <?php
 /*
-   game.php  (goes in the host folder)  -  Phases 7 to 9: the host's game screen
+   game.php  (goes in the host folder)  -  Phases 7 to 10: the host's game screen
 
    The host controls the game from here:
      Next question   - shows the next question and opens it for answers
      Close question  - shuts the answers early (it also closes by itself when every
                        connected player has answered)
+     Review answers  - (typed sections only) opens review.php, where you mark each answer
+                       Correct or Incorrect and confirm. The leaderboard waits for that.
      Show leaderboard - after the LAST question of a section, shows everyone's scores
      Finish game     - after the last leaderboard, starts the winners' reveal
      End game        - ends the game at once, with no reveal
@@ -16,6 +18,7 @@
 
 include "../includes/host_check.php";
 include "../includes/db.php";
+include "../includes/functions.php";
 
 $admin_id = $_SESSION["admin_id"];
 
@@ -90,7 +93,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
 
         $next = question_after($conn, $info["CurrentPosition"]);
 
-        if (!$next || $next["SectionID"] != section_of($conn, $info["CurrentPosition"])) {
+        $this_section = section_of($conn, $info["CurrentPosition"]);
+
+        // A section the host marks by hand cannot show its leaderboard until the host has CONFIRMED the review
+        $review_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT NeedsReview FROM sections WHERE SectionID = " . (int)$this_section));
+        $review_done = true;
+        if ($review_row && $review_row["NeedsReview"] == 1) {
+            $review_done = section_is_confirmed($conn, $room_id, $this_section);
+        }
+
+        if ($review_done && (!$next || $next["SectionID"] != $this_section)) {
             $show = mysqli_prepare($conn, "UPDATE rooms SET QuestionState = 'leaderboard'
                                            WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
                                            AND QuestionState = 'closed' AND CurrentPosition = ?");
@@ -172,6 +184,7 @@ include "../includes/header.php";
           <div id="question-block">
 
           <p id="game-section" class="text-uppercase fw-bold small text-muted mb-1"></p>
+          <p id="game-instructions" class="small text-muted mb-1"></p>
           <h2 id="game-question" class="h3 question-text">Loading...</h2>
 
           <!-- The options (for tap-to-answer questions). The right one is highlighted for the host. -->
@@ -187,6 +200,8 @@ include "../includes/header.php";
           </div>
 
           <!-- The players who still have not answered -->
+          <p id="review-note" class="alert alert-warning small d-none"></p>
+
           <p id="waiting-title" class="small mb-1 d-none">Still to answer:</p>
           <div id="waiting-list"></div>
 
@@ -216,6 +231,9 @@ include "../includes/header.php";
             <button type="submit" class="btn btn-warning btn-lg">Close question</button>
           </form>
 
+          <!-- Only for typed sections: the host marks the answers on review.php -->
+          <a id="review-link" href="review.php?id=<?php echo $room["RoomID"]; ?>" class="btn btn-primary btn-lg d-none">Review answers</a>
+
           <form id="board-form" action="game.php" method="post" class="d-none">
             <input type="hidden" name="action" value="leaderboard">
             <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
@@ -227,6 +245,8 @@ include "../includes/header.php";
             <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
             <button type="submit" class="btn btn-success btn-lg">Finish game and reveal the winners</button>
           </form>
+
+          <a href="responses.php?id=<?php echo $room["RoomID"]; ?>" target="_blank" class="btn btn-outline-light btn-lg">Written responses</a>
 
           <form action="game.php" method="post" onsubmit="return confirm('End the game now, without the winners\' reveal?');">
             <input type="hidden" name="action" value="endgame">

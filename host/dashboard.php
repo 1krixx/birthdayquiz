@@ -64,6 +64,41 @@ include "../includes/header.php";
 
     </div>
 
+    <!-- GAME SETUP (Phase 10) -->
+    <div class="party-card mt-4">
+      <h2 class="h4">Get the games ready</h2>
+      <p class="small mb-2">Before a game, enter the birthday honoree's real answers. Players never see them.</p>
+      <a href="answerkey.php" class="btn btn-primary mb-2">Answer key</a>
+      <a href="gameorder.php" class="btn btn-outline-primary mb-2">Order of the games</a>
+    </div>
+
+    <!-- PAST ROOMS: the written responses stay here after the party -->
+    <?php
+    $past = mysqli_prepare($conn, "SELECT RoomID, RoomCode, CreatedAt, Status,
+                                          (SELECT COUNT(*) FROM wishes WHERE wishes.RoomID = rooms.RoomID) AS Wishes,
+                                          (SELECT COUNT(*) FROM guestbook WHERE guestbook.RoomID = rooms.RoomID) AS Entries
+                                   FROM rooms WHERE AdminID = ? ORDER BY RoomID DESC LIMIT 8");
+    mysqli_stmt_bind_param($past, "i", $admin_id);
+    mysqli_stmt_execute($past);
+    $past_result = mysqli_stmt_get_result($past);
+    $past_rows = array();
+    while ($p = mysqli_fetch_assoc($past_result)) { $past_rows[] = $p; }
+    ?>
+    <?php if (count($past_rows) > 0) { ?>
+      <div class="party-card mt-4">
+        <h2 class="h4">Your rooms</h2>
+        <?php foreach ($past_rows as $p) { ?>
+          <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+            <span><strong><?php echo htmlspecialchars($p["RoomCode"]); ?></strong>
+              <span class="small text-muted"><?php echo htmlspecialchars($p["CreatedAt"]); ?> &middot; <?php echo htmlspecialchars($p["Status"]); ?></span></span>
+            <a href="responses.php?id=<?php echo $p["RoomID"]; ?>" class="btn btn-sm btn-outline-primary">
+              Written responses (<?php echo (int)$p["Wishes"] + (int)$p["Entries"]; ?>)
+            </a>
+          </div>
+        <?php } ?>
+      </div>
+    <?php } ?>
+
     <p class="text-center mt-4">
       <a href="logout.php" class="btn btn-outline-light">Sign out</a>
     </p>

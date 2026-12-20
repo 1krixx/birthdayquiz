@@ -116,6 +116,7 @@ include "../includes/header.php";
               <form action="createroom.php" method="post">
                 <button type="submit" class="btn btn-success btn-lg">Start a new game</button>
               </form>
+              <a href="responses.php?id=<?php echo $room["RoomID"]; ?>&from=results" class="btn btn-outline-light btn-lg">Written responses</a>
               <a href="dashboard.php" class="btn btn-outline-light btn-lg">Back to the dashboard</a>
             </div>
           </div>

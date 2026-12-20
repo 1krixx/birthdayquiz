@@ -48,9 +48,13 @@ $page_script = "assets/js/play.js";
 include "includes/header.php";
 ?>
 
-    <div class="text-center text-white mb-3">
-      <!-- play.js writes "Section name - Question 2 of 4" here -->
-      <p id="play-head" class="lead mb-0">Get ready!</p>
+    <!-- The "sheet" heading, like the printed game sheets: a boxed stencil title,
+         the instructions in capitals, and a double line. play.js fills these in. -->
+    <div class="sheet-head text-center mb-3">
+      <h1 id="play-head" class="sheet-title">Get ready!</h1>
+      <p id="play-instructions" class="sheet-instructions mb-1"></p>
+      <p id="play-progress" class="sheet-progress mb-0"></p>
+      <div class="double-rule"></div>
     </div>
 
     <!-- data-api tells play.js which page to ask for the live information -->
@@ -69,6 +73,11 @@ include "includes/header.php";
       <div id="play-dots" class="waiting-dots" aria-hidden="true"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
 
     </div>
+
+    <!-- The written activities never block the game: the player can pop over and come back -->
+    <p class="text-center mt-3">
+      <a href="written.php" class="btn btn-outline-light">&#9997;&#65039; Wishes and Guest Book</a>
+    </p>
 
 <?php
 include "includes/footer.php";

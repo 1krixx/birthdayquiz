@@ -9,6 +9,8 @@ var playBox = document.getElementById("play");
 if (playBox) {
 
     var playHead = document.getElementById("play-head");
+    var playInstructions = document.getElementById("play-instructions");
+    var playProgress = document.getElementById("play-progress");
     var playQuestion = document.getElementById("play-question");
     var playAnswers = document.getElementById("play-answers");
     var playMessage = document.getElementById("play-message");
@@ -209,11 +211,16 @@ if (playBox) {
             if (!question) {
                 // No question yet
                 playHead.textContent = "Get ready!";
+                playInstructions.textContent = "";
+                playProgress.textContent = "";
                 playQuestion.textContent = "";
                 showMessage("The first question is coming up...", true);
 
             } else {
-                playHead.textContent = question.section + " \u00B7 Question " + data.position + " of " + data.total;
+                // The sheet heading: the section title, its instructions, and "Item 7 of 12"
+                playHead.textContent = question.section;
+                playInstructions.textContent = question.instructions || "";
+                playProgress.textContent = "Item " + data.item + " of " + data.itemCount;
                 playQuestion.textContent = question.text;
 
                 if (data.state === "leaderboard") {
@@ -251,6 +258,8 @@ if (playBox) {
         if (question && !sending) {
             if (data.state === "open" && data.answered) {
                 showMessage("Answer sent! Waiting for the others (" + data.answeredCount + " of " + data.activeCount + " answered)", true);
+            } else if (data.state === "closed" && data.awaitingReview) {
+                showMessage("Answers are closed. The host is checking the answers...", true);
             } else if (data.state === "closed") {
                 showMessage("Answers are closed. Waiting for the next question...", true);
             }

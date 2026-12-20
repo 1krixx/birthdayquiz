@@ -1,0 +1,97 @@
+/* =====================================================================
+   style_additions.css: add EVERYTHING below to the bottom of assets/css/style.css
+   (Phase 10: the printed "game sheet" look, the answer key, the review and the written pages)
+   The Phase 8 and 9 additions are already in your style.css: do NOT add those again.
+   ===================================================================== */
+
+/* ---------- THE GAME SHEET HEADING (like the boxed stencil titles on the PDF) ---------- */
+.sheet-head { color: #fff; }
+.sheet-title {
+  display: block;
+  margin: 0 0 12px 0;
+  padding: 10px 12px;
+  border: 4px solid #1b1b1b;
+  background: #fff;
+  color: #1b1b1b;
+  font-family: "Stardos Stencil", "Fredoka", Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.6rem, 7vw, 2.6rem);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  line-height: 1.1;
+}
+.sheet-title-small { font-size: clamp(1.2rem, 5vw, 1.8rem); }
+.sheet-instructions {
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.sheet-progress {
+  display: inline-block;
+  padding: 2px 14px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.25);
+  font-weight: 700;
+}
+/* the double line under the heading */
+.double-rule {
+  height: 7px;
+  margin-top: 10px;
+  border-top: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+}
+.sheet-title-small.h4 { font-size: 1.4rem; }
+
+/* ---------- WRITTEN FORMS (wishes and guest book) ---------- */
+.sheet-label { display: block; font-weight: 700; margin-bottom: 2px; }
+/* Wishes: one underlined line per sentence, like the paper */
+.sheet-line {
+  border: 0;
+  border-bottom: 2px solid #1b1b1b;
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0;
+  font-size: 1.1rem;
+}
+.sheet-line:focus { box-shadow: none; border-color: var(--purple); }
+/* Guest book: a box for each prompt */
+.sheet-box { border: 2px solid #1b1b1b; border-radius: 8px; font-size: 1.05rem; }
+
+/* ---------- THE ANSWER KEY, ORDER AND REVIEW PAGES (host) ---------- */
+.key-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e4def2; }
+.key-label { flex: 1 1 220px; font-weight: 700; color: var(--ink); }
+.key-input { flex: 1 1 220px; }
+.order-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid #e4def2; color: var(--ink); }
+.order-title { font-weight: 700; font-size: 1.1rem; }
+.order-skipped { opacity: 0.55; }
+.order-buttons { display: flex; gap: 6px; }
+
+.review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #e4def2; color: var(--ink); }
+.review-who { flex: 0 0 190px; }
+.review-answer { flex: 1 1 200px; font-size: 1.15rem; font-weight: 700; word-break: break-word; }
+.review-buttons { flex: 0 0 auto; }
+
+/* ---------- WRITTEN RESPONSES (host) ---------- */
+.written-card {
+  margin: 0 0 16px 0;
+  padding: 16px 20px;
+  border: 3px solid #1b1b1b;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+}
+.written-who { font-family: "Stardos Stencil", "Fredoka", Arial, sans-serif; font-size: 1.3rem; text-transform: uppercase; margin-bottom: 8px; }
+.written-line { margin: 0 0 8px 0; word-break: break-word; }
+.written-label { font-weight: 800; }
+.written-love { margin: 8px 0 0 0; font-style: italic; font-weight: 700; }
+/* Big text mode, for a projector or large screen */
+.written-big .written-card { padding: 28px 34px; }
+.written-big .written-line, .written-big .written-love { font-size: 1.9rem; line-height: 1.35; }
+.written-big .written-who { font-size: 2.2rem; }
+
+@media print {
+  body { background: #fff !important; }
+  .top-bar, .btn, .connection-banner { display: none !important; }
+  .written-card { break-inside: avoid; }
+}

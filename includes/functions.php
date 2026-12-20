@@ -453,3 +453,221 @@ function results_for_screen($board, $step, $for_host) {
 
     return $data;
 }
+
+
+// =====================================================================
+// PHASE 10: THE GAMES, THE ANSWER KEY, HOST REVIEW AND WRITTEN ACTIVITIES
+// =====================================================================
+
+/*
+   renumber_questions($conn)
+
+   Gives every question its Position (1, 2, 3 ...) again, following the sections' order.
+   Questions of a skipped section get no Position (NULL), so the game never reaches them.
+   Call it after the host changes the order of the sections or skips one.
+*/
+function renumber_questions($conn) {
+
+    // Step 1: clear every Position (otherwise two questions could briefly share a number)
+    mysqli_query($conn, "UPDATE questions SET Position = NULL");
+
+    // Step 2: the questions of the ACTIVE sections, in the right order
+    $result = mysqli_query($conn, "SELECT questions.QuestionID
+                                   FROM questions
+                                   JOIN sections ON sections.SectionID = questions.SectionID
+                                   WHERE sections.Active = 1
+                                   ORDER BY sections.SortOrder, sections.SectionID, questions.QuestionID");
+
+    $set = mysqli_prepare($conn, "UPDATE questions SET Position = ? WHERE QuestionID = ?");
+    $position = 0;
+    while ($row = mysqli_fetch_assoc($result)) {
+        $position = $position + 1;
+        $question_id = (int)$row["QuestionID"];
+        mysqli_stmt_bind_param($set, "ii", $position, $question_id);
+        mysqli_stmt_execute($set);
+    }
+}
+
+
+/*
+   any_room_playing($conn)
+
+   True if a game is running right now. The answer key and the section order cannot be
+   changed then, because players are answering from them.
+*/
+function any_room_playing($conn) {
+    $row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS total FROM rooms WHERE Status = 'playing'"));
+    return ($row["total"] > 0);
+}
+
+
+/*
+   over_under_key($stated, $actual, $allow_equal)
+
+   Works out the correct button for an Over or Under statement from the REAL number.
+   Buttons: 1 = Under, 2 = Over, 3 = Exactly equal (only if the host switched it on).
+   Gives back the option number as text, or "" if there is no valid answer
+   (no real number yet, or the real number EQUALS the stated one and "Exactly equal" is off).
+   Neither Over nor Under is ever silently accepted for an equal number.
+*/
+function over_under_key($stated, $actual, $allow_equal) {
+    if ($actual === null || $actual === "") {
+        return "";
+    }
+    if ($actual < $stated) {
+        return "1";
+    }
+    if ($actual > $stated) {
+        return "2";
+    }
+    return $allow_equal ? "3" : "";
+}
+
+
+/*
+   key_problems($conn)
+
+   Checks the answer key of every ACTIVE section. Gives back a list of problems as
+   sentences (an empty list means the game is ready to start).
+   Typed sections that are reviewed by the host need no key, so they are not checked.
+*/
+function key_problems($conn) {
+    $problems = array();
+
+    $result = mysqli_query($conn, "SELECT questions.QuestionText, questions.CorrectAnswer, questions.StatedNumber,
+                                          questions.ActualNumber, questions.AllowEqual, sections.Title, sections.NeedsReview
+                                   FROM questions
+                                   JOIN sections ON sections.SectionID = questions.SectionID
+                                   WHERE sections.Active = 1
+                                   ORDER BY sections.SortOrder, questions.QuestionID");
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        if ($row["NeedsReview"] == 1) {
+            continue;                       // the host marks these by hand
+        }
+        $answer = trim((string)$row["CorrectAnswer"]);
+        if ($answer == "") {
+            if ($row["StatedNumber"] !== null && $row["ActualNumber"] !== null && $row["ActualNumber"] == $row["StatedNumber"]) {
+                $problems[] = $row["Title"] . ": \"" . $row["QuestionText"] . "\" - the real number equals the number in the statement. Change the number or switch on \"Exactly equal\".";
+            } else {
+                $problems[] = $row["Title"] . ": \"" . $row["QuestionText"] . "\" has no answer yet.";
+            }
+        }
+    }
+    return $problems;
+}
+
+
+/*
+   section_is_confirmed($conn, $room_id, $section_id)
+
+   True if the host has confirmed the review of this section in this room (its scores are locked).
+*/
+function section_is_confirmed($conn, $room_id, $section_id) {
+    $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM sectionreviews WHERE RoomID = ? AND SectionID = ?");
+    mysqli_stmt_bind_param($stmt, "ii", $room_id, $section_id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return ($row["total"] > 0);
+}
+
+
+/*
+   section_progress($conn, $section_id, $position)
+
+   Where is this question inside its section? Gives back item (1, 2, 3 ...) and count (how many in the section).
+   This is what shows "7 of 12".
+*/
+function section_progress($conn, $section_id, $position) {
+    $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total,
+                                          SUM(CASE WHEN Position <= ? THEN 1 ELSE 0 END) AS item
+                                   FROM questions WHERE SectionID = ? AND Position IS NOT NULL");
+    mysqli_stmt_bind_param($stmt, "ii", $position, $section_id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return array("item" => (int)$row["item"], "count" => (int)$row["total"]);
+}
+
+
+/*
+   send_to_formspree($fields)
+
+   Sends a copy of a written entry to Formspree, which emails it to the host.
+   $fields is a list like array("activity" => "Wishes", "name" => "Sam", ...).
+   Gives back true if Formspree accepted it, false if not (or if Formspree is switched off).
+   A failure NEVER stops the entry being saved: the database copy is the real one.
+*/
+function send_to_formspree($fields) {
+
+    if (FORMSPREE_URL == "" || !function_exists("curl_init")) {
+        return false;
+    }
+
+    $curl = curl_init(FORMSPREE_URL);
+    curl_setopt($curl, CURLOPT_POST, true);
+    curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($fields));
+    curl_setopt($curl, CURLOPT_HTTPHEADER, array("Content-Type: application/json", "Accept: application/json"));
+    curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 3);      // give up quickly: a slow Formspree must not freeze the page
+    curl_setopt($curl, CURLOPT_TIMEOUT, 6);
+    curl_exec($curl);
+    $code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    curl_close($curl);
+
+    return ($code >= 200 && $code < 300);
+}
+
+
+/*
+   clean_line($text, $max)
+
+   Cleans a short written answer: trims spaces, joins it onto one line and cuts it to $max characters.
+*/
+function clean_line($text, $max) {
+    $text = preg_replace('/\s+/u', ' ', (string)$text);
+    if ($text === null) {
+        $text = "";
+    }
+    $text = trim($text);
+    if (function_exists("mb_substr")) {
+        return mb_substr($text, 0, $max, "UTF-8");
+    }
+    return substr($text, 0, $max);
+}
+
+/*
+   clean_paragraph($text, $max)
+
+   Cleans a longer written answer: keeps the line breaks but trims the ends and cuts it to $max characters.
+*/
+function clean_paragraph($text, $max) {
+    $text = str_replace("\r\n", "\n", (string)$text);
+    $text = trim($text);
+    if (function_exists("mb_substr")) {
+        return mb_substr($text, 0, $max, "UTF-8");
+    }
+    return substr($text, 0, $max);
+}
+
+
+/*
+   written_player($conn)
+
+   Used by the three written-activity pages (written.php, wishes.php, guestbook.php).
+   Finds the player from the cookie. A player who is not in a room, or whose room is over,
+   is sent back to the join page. Gives back the player's row.
+*/
+function written_player($conn) {
+    $player = get_current_player($conn);
+
+    if (!$player) {
+        header("Location: index.php");
+        exit;
+    }
+    // Written activities are open while the room waits, plays, or shows the results
+    if (!in_array($player["Status"], array("lobby", "playing", "results"))) {
+        header("Location: play.php");        // play.php knows where an ended player belongs
+        exit;
+    }
+    return $player;
+}

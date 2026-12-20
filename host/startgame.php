@@ -9,6 +9,7 @@
 
 include "../includes/host_check.php";     // only a signed-in host
 include "../includes/db.php";
+include "../includes/functions.php";
 
 // Only the button (a POST request) does anything
 if ($_SERVER["REQUEST_METHOD"] != "POST" || !isset($_POST["room_id"])) {
@@ -48,6 +49,20 @@ $count_row = mysqli_fetch_assoc($count_result);
 
 if ($count_row["total"] == 0) {
     header("Location: room.php?id=" . $room_id . "&error=noplayers");
+    exit;
+}
+
+// 3b) Is the answer key complete? (Phase 10) Every competitive item needs its correct answer
+// before the game starts. If something is missing, go back to the room page and say so.
+$problems = key_problems($conn);
+$active_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS total FROM questions WHERE Position IS NOT NULL"));
+
+if ($active_row["total"] == 0) {
+    header("Location: room.php?id=" . $room_id . "&error=nogames");
+    exit;
+}
+if (count($problems) > 0) {
+    header("Location: room.php?id=" . $room_id . "&error=nokey");
     exit;
 }
 

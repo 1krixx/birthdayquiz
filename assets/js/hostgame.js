@@ -10,6 +10,9 @@ if (hostGame) {
     var gameCount = document.getElementById("player-count");
     var questionBlock = document.getElementById("question-block");
     var gameSection = document.getElementById("game-section");
+    var gameInstructions = document.getElementById("game-instructions");
+    var reviewNote = document.getElementById("review-note");
+    var reviewLink = document.getElementById("review-link");
     var gameQuestion = document.getElementById("game-question");
     var gameOptions = document.getElementById("game-options");
     var gameCorrect = document.getElementById("game-correct");
@@ -71,12 +74,16 @@ if (hostGame) {
 
             if (!question) {
                 gameSection.textContent = "Everyone is in";
+                gameInstructions.textContent = "";
                 gameQuestion.textContent = "Press the button when you are ready to show the first question.";
                 setVisible(gameOptions, false);
                 setVisible(gameCorrect, false);
 
             } else {
-                gameSection.textContent = question.section + " \u00B7 Question " + data.position + " of " + data.total;
+                // For example: "Younger or Older - item 7 of 12 (question 7 of 69 in the whole game)"
+                gameSection.textContent = question.section + " \u00B7 Item " + data.item + " of " + data.itemCount
+                                        + " \u00B7 Question " + data.position + " of " + data.total;
+                gameInstructions.textContent = question.instructions || "";
                 gameQuestion.textContent = question.text;
 
                 // The options, one per line. The correct one is made bold with a tick.
@@ -145,7 +152,25 @@ if (hostGame) {
         //   closed      -> Show leaderboard (if the section is finished) or Next question
         //   leaderboard -> Start the next section, or Finish game (after the last section)
         setVisible(closeForm, data.state === "open");
-        setVisible(boardForm, data.state === "closed" && data.sectionEnd);
+
+        // A section the host marks by hand: the leaderboard waits until the review is confirmed
+        var reviewBlocks = (data.needsReview && !data.confirmed);
+        setVisible(boardForm, data.state === "closed" && data.sectionEnd && !reviewBlocks);
+
+        // "Review answers" shows once a typed section has at least one closed question
+        setVisible(reviewLink, data.needsReview && (data.state === "closed" || data.state === "leaderboard"));
+        if (data.needsReview && data.state === "closed") {
+            if (data.sectionEnd && !data.confirmed) {
+                reviewNote.textContent = "Last item done. Review the answers (" + data.pendingReview + " still waiting), then confirm to show the leaderboard.";
+            } else if (data.pendingReview > 0) {
+                reviewNote.textContent = data.pendingReview + " typed answers are waiting for your review. You can do it now or after the last item.";
+            } else {
+                reviewNote.textContent = "";
+            }
+            setVisible(reviewNote, reviewNote.textContent !== "");
+        } else {
+            setVisible(reviewNote, false);
+        }
 
         var showNext = (data.state === "ready")
                     || (data.state === "closed" && !data.sectionEnd && data.hasNext)
