@@ -6,12 +6,18 @@
 // SHARED HELPER 1: THE "CONNECTION PROBLEM" BANNER
 // Shows or hides the red bar at the top of the screen.
 // =====================================================================
-function showConnectionProblem(show) {
+function showConnectionProblem(show, reason) {
     var banner = document.getElementById("connection-banner");
     if (!banner) {
         return;
     }
+    // Remember the original sentence, so the reason can be added to it and removed again
+    if (banner.dataset.original === undefined) {
+        banner.dataset.original = banner.textContent;
+    }
     if (show) {
+        // A short reason helps to find the problem, for example "(the server answered HTTP 500)"
+        banner.textContent = banner.dataset.original + (reason ? " (" + reason + ")" : "");
         banner.classList.remove("d-none");     // d-none = hidden (a Bootstrap class)
     } else {
         banner.classList.add("d-none");
@@ -58,18 +64,34 @@ function startPolling(url, onData, intervalMs) {
         // and each .then(...) says what to do WHEN that step is finished.
         fetch(url, options)
             .then(function (response) {
-                return response.json();              // turn the JSON text into a JavaScript object
+                // Turn the JSON text into a JavaScript object. If that is not possible (for example the
+                // server crashed and sent an error page), remember what the server answered.
+                return response.json().catch(function () {
+                    throw new Error("the server answered HTTP " + response.status + " with something that is not data");
+                });
             })
             .then(function (data) {
                 failures = 0;
                 showConnectionProblem(false);        // we are connected, so hide the red bar
-                onData(data);                        // hand the answer to the page
+                try {
+                    onData(data);                    // hand the answer to the page
+                } catch (problem) {
+                    // A mistake inside the page's own code is NOT a connection problem.
+                    // It is written to the browser console (F12 -> Console) so it can be found.
+                    console.error("Page error:", problem);
+                }
             })
-            .catch(function () {
+            .catch(function (problem) {
                 // .catch runs if anything above went wrong (for example, no internet)
                 failures = failures + 1;
+                var reason = "could not reach the server";
+                if (problem && problem.name === "AbortError") {
+                    reason = "no answer within 6 seconds";
+                } else if (problem && problem.message && problem.message.indexOf("the server answered") === 0) {
+                    reason = problem.message;
+                }
                 if (failures >= 3) {
-                    showConnectionProblem(true);     // three misses in a row: show the red bar
+                    showConnectionProblem(true, reason);     // three misses in a row: show the red bar
                 }
             })
             .finally(function () {
