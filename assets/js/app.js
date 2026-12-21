@@ -41,9 +41,22 @@ function startPolling(url, onData, intervalMs) {
         }
         busy = true;
 
+        // A request that never comes back (weak Wi-Fi, a phone that went to sleep) must not
+        // freeze the page forever. After 6 seconds we give up on it and ask again.
+        var stopper = null;
+        var timer = null;
+        var options = { cache: "no-store", credentials: "same-origin" };
+        if (typeof AbortController !== "undefined") {
+            stopper = new AbortController();
+            options.signal = stopper.signal;
+            timer = setTimeout(function () {
+                stopper.abort();
+            }, 6000);
+        }
+
         // fetch() sends the request. It does not wait: it promises to give an answer later,
         // and each .then(...) says what to do WHEN that step is finished.
-        fetch(url, { cache: "no-store", credentials: "same-origin" })
+        fetch(url, options)
             .then(function (response) {
                 return response.json();              // turn the JSON text into a JavaScript object
             })
@@ -55,16 +68,27 @@ function startPolling(url, onData, intervalMs) {
             .catch(function () {
                 // .catch runs if anything above went wrong (for example, no internet)
                 failures = failures + 1;
-                if (failures >= 2) {
-                    showConnectionProblem(true);     // two misses in a row: show the red bar
+                if (failures >= 3) {
+                    showConnectionProblem(true);     // three misses in a row: show the red bar
                 }
             })
             .finally(function () {
+                if (timer) {
+                    clearTimeout(timer);
+                }
                 busy = false;                        // ready for the next question
             });
     }
 
     poll();                                   // ask once straight away...
+
+    // When the player comes back to this tab (or wakes the phone), ask again at once
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+            poll();
+        }
+    });
+
     return setInterval(poll, intervalMs || 2000);   // ...then again every 2 seconds
 }
 

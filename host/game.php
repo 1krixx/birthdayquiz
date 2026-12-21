@@ -9,6 +9,7 @@
      3. Reveal answer  - YOU press it. Players then see if they were right, their points,
                          the correct answer and the leaderboard of all players.
      4. Next question  - and so on. After the last question: Finish game (the winners' reveal).
+     Emergency finish  - stops at any moment and shows the winners from the points so far.
      End game          - ends the game at once, with no reveal.
 
    PHP handles the button clicks and builds the frame. assets/js/hostgame.js asks
@@ -99,6 +100,25 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
                                          WHERE RoomID = ? AND AdminID = ? AND Status = 'playing' AND QuestionState = 'revealed'");
         mysqli_stmt_bind_param($finish, "ii", $room_id, $admin_id);
         mysqli_stmt_execute($finish);
+    }
+
+    // EMERGENCY FINISH: stop now and show the winners from the points so far.
+    // A question that was not revealed yet does not count (players never saw its result),
+    // so its answers are removed first. Needs at least one question to have been shown.
+    if ($action == "endwinners" && $info && $info["CurrentPosition"] > 0) {
+
+        if ($info["QuestionState"] != "revealed") {
+            $drop = mysqli_prepare($conn, "DELETE answers FROM answers
+                                           JOIN questions ON questions.QuestionID = answers.QuestionID
+                                           WHERE answers.RoomID = ? AND questions.Position = ?");
+            mysqli_stmt_bind_param($drop, "ii", $room_id, $info["CurrentPosition"]);
+            mysqli_stmt_execute($drop);
+        }
+
+        $winners = mysqli_prepare($conn, "UPDATE rooms SET Status = 'results', RevealStep = 0
+                                          WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'");
+        mysqli_stmt_bind_param($winners, "ii", $room_id, $admin_id);
+        mysqli_stmt_execute($winners);
     }
 
     // END THE GAME AT ONCE (no reveal)
@@ -230,6 +250,12 @@ include "../includes/header.php";
           </form>
 
           <a href="responses.php?id=<?php echo $room["RoomID"]; ?>" target="_blank" class="btn btn-outline-light btn-lg">Written responses</a>
+
+          <form action="game.php" method="post" onsubmit="return confirm('Stop the game now and show the winners, using the points so far?');">
+            <input type="hidden" name="action" value="endwinners">
+            <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+            <button type="submit" class="btn btn-danger btn-lg">Emergency finish: show winners</button>
+          </form>
 
           <form action="game.php" method="post" onsubmit="return confirm('End the game now, without the winners\' reveal?');">
             <input type="hidden" name="action" value="endgame">
