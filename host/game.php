@@ -9,6 +9,9 @@
      3. Reveal answer  - YOU press it. Players then see if they were right, their points,
                          the correct answer and the leaderboard of all players.
      4. Next question  - and so on. After the last question: Finish game (the winners' reveal).
+     Skip question     - skips the question showing (or the next one) and goes on to the one after it.
+     Skip ahead        - jumps forward to any later question (for example from question 3 to 15).
+                         Players are told what was skipped and the new question starts after 5 seconds.
      Emergency finish  - stops at any moment and shows the winners from the points so far.
      End game          - ends the game at once, with no reveal.
 
@@ -62,11 +65,64 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
             $lead_in = LEAD_IN_SECONDS * 1000000;
             $open = mysqli_prepare($conn, "UPDATE rooms
                                            SET CurrentPosition = ?, QuestionState = 'open',
-                                               QuestionOpenedAt = DATE_ADD(NOW(3), INTERVAL ? MICROSECOND)
+                                               QuestionOpenedAt = DATE_ADD(NOW(3), INTERVAL ? MICROSECOND), SkippedFrom = NULL
                                            WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
                                            AND QuestionState IN ('ready', 'revealed') AND CurrentPosition = ?");
             mysqli_stmt_bind_param($open, "iiiii", $next["Position"], $lead_in, $room_id, $admin_id, $info["CurrentPosition"]);
             mysqli_stmt_execute($open);
+        }
+    }
+
+    // SKIP QUESTION / SKIP AHEAD
+    //   "skip" = skip just one question.   "jump" = go to the question number the host chose.
+    // The question showing now (if it is still open or closed) is skipped too, and its answers
+    // are thrown away, because the players never saw its result.
+    if (($action == "skip" || $action == "jump") && $info) {
+
+        $position = (int)$info["CurrentPosition"];
+        $state = $info["QuestionState"];
+
+        if ($state == "open" || $state == "closed") {
+            $first_skipped = $position;           // the question on screen is skipped
+            $lowest_target = $position + 1;
+        } else {
+            $first_skipped = $position + 1;       // the next question is skipped
+            $lowest_target = $position + 2;       // (landing on position + 1 would just be "Next")
+        }
+
+        if ($action == "skip") {
+            $target = $lowest_target;
+        } else {
+            $target = isset($_POST["target"]) ? (int)$_POST["target"] : 0;
+        }
+
+        // The target must be a real question, further on than the lowest allowed one
+        $exists = mysqli_prepare($conn, "SELECT Position FROM questions WHERE Position = ?");
+        mysqli_stmt_bind_param($exists, "i", $target);
+        mysqli_stmt_execute($exists);
+        $target_row = mysqli_fetch_assoc(mysqli_stmt_get_result($exists));
+
+        if ($target_row && $target >= $lowest_target) {
+
+            // The new question starts after the short "Redirecting you..." countdown.
+            // "AND QuestionState = ? AND CurrentPosition = ?" means a double click works only once.
+            $lead_in = SKIP_LEAD_IN_SECONDS * 1000000;
+            $jump = mysqli_prepare($conn, "UPDATE rooms
+                                           SET CurrentPosition = ?, QuestionState = 'open', SkippedFrom = ?,
+                                               QuestionOpenedAt = DATE_ADD(NOW(3), INTERVAL ? MICROSECOND)
+                                           WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
+                                           AND QuestionState = ? AND CurrentPosition = ?");
+            mysqli_stmt_bind_param($jump, "iiiiisi", $target, $first_skipped, $lead_in, $room_id, $admin_id, $state, $position);
+            mysqli_stmt_execute($jump);
+
+            // If it worked and the old question was not revealed yet, forget the answers to it
+            if (mysqli_stmt_affected_rows($jump) == 1 && ($state == "open" || $state == "closed")) {
+                $forget = mysqli_prepare($conn, "DELETE answers FROM answers
+                                                 JOIN questions ON questions.QuestionID = answers.QuestionID
+                                                 WHERE answers.RoomID = ? AND questions.Position = ?");
+                mysqli_stmt_bind_param($forget, "ii", $room_id, $position);
+                mysqli_stmt_execute($forget);
+            }
         }
     }
 
@@ -161,6 +217,17 @@ if ($room["Status"] == "lobby") {
 
 $is_playing = ($room["Status"] == "playing");
 
+// Every question in the game, for the "Skip ahead" list
+$all_questions = array();
+if ($is_playing) {
+    $q_result = mysqli_query($conn, "SELECT questions.Position, questions.QuestionText, sections.Title
+                                     FROM questions JOIN sections ON questions.SectionID = sections.SectionID
+                                     WHERE questions.Position IS NOT NULL ORDER BY questions.Position");
+    while ($q_row = mysqli_fetch_assoc($q_result)) {
+        $all_questions[] = $q_row;
+    }
+}
+
 $page_title = "Game in progress";
 $screen = "host";
 $base = "../";
@@ -191,6 +258,9 @@ include "../includes/header.php";
             <div id="clock-number" class="clock-number">-</div>
             <div class="clock-track"><div id="clock-bar" class="clock-bar"></div></div>
           </div>
+
+          <!-- Shown during the countdown after a skip -->
+          <p id="skip-note" class="fw-bold text-center d-none"></p>
 
           <h2 id="game-question" class="h3 question-text">Loading...</h2>
 
@@ -249,6 +319,13 @@ include "../includes/header.php";
             <button type="submit" class="btn btn-success btn-lg">Finish game and reveal the winners</button>
           </form>
 
+          <form id="skip-form" action="game.php" method="post" class="d-none"
+                onsubmit="return confirm(this.getAttribute('data-confirm'));">
+            <input type="hidden" name="action" value="skip">
+            <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+            <button id="skip-button" type="submit" class="btn btn-outline-light btn-lg">Skip question</button>
+          </form>
+
           <a href="responses.php?id=<?php echo $room["RoomID"]; ?>" target="_blank" class="btn btn-outline-light btn-lg">Written responses</a>
 
           <form action="game.php" method="post" onsubmit="return confirm('Stop the game now and show the winners, using the points so far?');">
@@ -265,9 +342,33 @@ include "../includes/header.php";
 
         </div>
 
+        <!-- SKIP AHEAD: choose a later question and jump straight to it (hostgame.js hides this when there is nothing left to skip to) -->
+        <form id="jump-form" action="game.php" method="post" class="party-card text-center d-none"
+              onsubmit="return confirm(this.getAttribute('data-confirm'));">
+          <input type="hidden" name="action" value="jump">
+          <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+          <label for="jump-target" class="fw-bold mb-2">Skip ahead to question:</label>
+          <div class="d-flex flex-wrap justify-content-center gap-2">
+            <select id="jump-target" name="target" class="form-select" style="max-width: 520px;">
+              <?php foreach ($all_questions as $q) { ?>
+                <option value="<?php echo (int)$q["Position"]; ?>">
+                  <?php echo (int)$q["Position"] . ". " . htmlspecialchars($q["Title"]) . ": " . htmlspecialchars(mb_strimwidth($q["QuestionText"], 0, 60, "...")); ?>
+                </option>
+              <?php } ?>
+            </select>
+            <button type="submit" class="btn btn-warning">Skip ahead</button>
+          </div>
+          <p class="small text-muted mt-2 mb-0">Everything in between is skipped. Players are told, and the new question starts after <?php echo SKIP_LEAD_IN_SECONDS; ?> seconds.</p>
+        </form>
+
       </div>
 
     <?php } else { ?>
+
+      <!-- Tells app.js to show the "Redirecting you..." popup and then go to the dashboard -->
+      <div id="auto-redirect" data-url="dashboard.php" data-seconds="5"
+           data-title="The game has ended"
+           data-text="You are being taken back to the dashboard"></div>
 
       <div class="party-card text-center">
         <h2>The game has ended</h2>

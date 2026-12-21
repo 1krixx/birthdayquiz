@@ -43,6 +43,7 @@ StartedAt Datetime,
 CurrentPosition Integer NOT NULL DEFAULT 0,
 QuestionState Varchar(20) NOT NULL DEFAULT 'ready',
 QuestionOpenedAt Datetime(3),
+SkippedFrom Integer NULL,
 RevealStep Integer NOT NULL DEFAULT 0,
 FOREIGN KEY (AdminID) REFERENCES admins(AdminID)
 );

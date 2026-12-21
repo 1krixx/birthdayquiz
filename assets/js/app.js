@@ -94,6 +94,82 @@ function startPolling(url, onData, intervalMs) {
 
 
 // =====================================================================
+// SHARED HELPER 3: THE "REDIRECTING YOU" POPUP
+// Shows a box in the middle of the screen with a countdown ("in 5 seconds"), and when the
+// countdown reaches 0 it runs the function you give it (usually: go to another page).
+//
+//   title     = the big line
+//   text      = the sentence under it
+//   seconds   = how long to count down
+//   whenDone  = the function to run at 0
+// =====================================================================
+var redirectPopupOpen = false;
+
+function showRedirectPopup(title, text, seconds, whenDone) {
+
+    // Only one popup at a time (the page asks every 2 seconds, so this could be called again)
+    if (redirectPopupOpen) {
+        return;
+    }
+    redirectPopupOpen = true;
+
+    // Build the popup: a dark backdrop with a box in the middle
+    var overlay = document.createElement("div");
+    overlay.className = "redirect-overlay";
+
+    var box = document.createElement("div");
+    box.className = "redirect-box";
+
+    var heading = document.createElement("h2");
+    heading.textContent = title;          // textContent = plain text, never code
+
+    var message = document.createElement("p");
+    message.textContent = text;
+
+    var count = document.createElement("p");
+    count.className = "redirect-count";
+
+    box.appendChild(heading);
+    box.appendChild(message);
+    box.appendChild(count);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    var left = seconds;
+
+    function draw() {
+        count.textContent = "Redirecting you in " + left + (left === 1 ? " second..." : " seconds...");
+    }
+    draw();
+
+    // Every second: count down, and at 0 do the job
+    var timer = setInterval(function () {
+        left = left - 1;
+        if (left <= 0) {
+            clearInterval(timer);
+            count.textContent = "Redirecting you now...";
+            whenDone();
+        } else {
+            draw();
+        }
+    }, 1000);
+}
+
+// A page can ask for the popup without any JavaScript of its own, by including
+//   <div id="auto-redirect" data-url="..." data-seconds="5" data-title="..." data-text="...">
+// (the host's "game ended" page does this)
+(function () {
+    var auto = document.getElementById("auto-redirect");
+    if (auto) {
+        showRedirectPopup(auto.dataset.title, auto.dataset.text, parseInt(auto.dataset.seconds, 10) || 5, function () {
+            window.location = auto.dataset.url;
+        });
+    }
+})();
+
+
+
+// =====================================================================
 // SHARED HELPER 3: DRAW THE PLAYER NAME TAGS
 // Makes the name tags inside "container" match the list of names.
 // Only new names are added and only missing names are removed, so tags that are

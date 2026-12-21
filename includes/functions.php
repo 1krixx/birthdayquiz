@@ -686,7 +686,7 @@ function section_progress($conn, $section_id, $position) {
 
 
 /*
-   send_to_formspree($fields)
+   send_to_formspree($fields)   (sends to the administrator's form AND the birthday person's form)
 
    Sends a copy of a written entry to Formspree, which emails it to the host.
    $fields is a list like array("activity" => "Wishes", "name" => "Sam", ...).
@@ -695,22 +695,43 @@ function section_progress($conn, $section_id, $position) {
 */
 function send_to_formspree($fields) {
 
-    if (FORMSPREE_URL == "" || !function_exists("curl_init")) {
+    // The form addresses from config.php. Any that are left empty ("") are skipped.
+    $urls = array();
+    if (FORMSPREE_URL_ADMIN != "") {
+        $urls[] = FORMSPREE_URL_ADMIN;
+    }
+    if (FORMSPREE_URL_CELEBRATEE != "") {
+        $urls[] = FORMSPREE_URL_CELEBRATEE;
+    }
+
+    if (count($urls) == 0 || !function_exists("curl_init")) {
         return false;
     }
 
-    $curl = curl_init(FORMSPREE_URL);
-    curl_setopt($curl, CURLOPT_POST, true);
-    curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($fields));
-    curl_setopt($curl, CURLOPT_HTTPHEADER, array("Content-Type: application/json", "Accept: application/json"));
-    curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 3);      // give up quickly: a slow Formspree must not freeze the page
-    curl_setopt($curl, CURLOPT_TIMEOUT, 6);
-    curl_exec($curl);
-    $code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
+    // Send the same message to each form, one after the other.
+    // One that fails does not stop the other from being tried.
+    $any_sent = false;
 
-    return ($code >= 200 && $code < 300);
+    foreach ($urls as $url) {
+
+        $curl = curl_init($url);
+        curl_setopt($curl, CURLOPT_POST, true);
+        curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($fields));
+        curl_setopt($curl, CURLOPT_HTTPHEADER, array("Content-Type: application/json", "Accept: application/json"));
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 3);      // give up quickly: a slow Formspree must not freeze the page
+        curl_setopt($curl, CURLOPT_TIMEOUT, 6);
+        curl_exec($curl);
+        $code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+
+        if ($code >= 200 && $code < 300) {
+            $any_sent = true;
+        }
+    }
+
+    // true if at least one of them accepted the message
+    return $any_sent;
 }
 
 

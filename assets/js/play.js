@@ -239,6 +239,17 @@ if (playBox) {
         }
     }
 
+    // The sentence shown while the countdown after a "skip" runs
+    function skipText(skip, secondsLeft) {
+        var what;
+        if (skip.from >= skip.to - 1) {
+            what = "The host skipped question " + (skip.to - 1) + ".";
+        } else {
+            what = "The host skipped from question " + skip.from + " to question " + skip.to + ".";
+        }
+        return what + " Redirecting you to that question in " + secondsLeft + (secondsLeft === 1 ? " second..." : " seconds...");
+    }
+
     // Draws the whole screen from the latest answer, but only if something changed.
     function drawScreen() {
         var data = lastData;
@@ -269,7 +280,7 @@ if (playBox) {
                 // The sheet heading: the section title, its instructions, and "Item 7 of 12"
                 playHead.textContent = question.section;
                 playInstructions.textContent = question.instructions || "";
-                playProgress.textContent = "Item " + data.item + " of " + data.itemCount;
+                playProgress.textContent = "Question " + data.position + " of " + data.total + " \u00B7 Item " + data.item + " of " + data.itemCount;
                 playQuestion.textContent = question.text;
 
                 if (data.state === "revealed") {
@@ -313,7 +324,10 @@ if (playBox) {
 
         // The messages that change as other players answer are updated every time
         if (question && !sending && drawnKey === key) {
-            if (data.state === "open" && phase === "running" && data.answered) {
+            if (data.state === "open" && phase === "leadin" && data.skip) {
+                var secondsLeft = Math.max(1, Math.ceil((pollAt + data.startsInMs - performance.now()) / 1000));
+                showMessage(skipText(data.skip, secondsLeft), false);
+            } else if (data.state === "open" && phase === "running" && data.answered) {
                 showMessage("Answer sent! Waiting for the others (" + data.answeredCount + " of " + data.activeCount + " answered)", true);
             } else if (data.state === "open" && phase === "over") {
                 showMessage("Time's up! Waiting for the host to reveal the answer...", true);
@@ -356,7 +370,10 @@ if (playBox) {
             return;
         }
         if (data.status === "finished") {
-            window.location = "index.php?ended=1";
+            // The host ended the game: tell the player, then go to the join page
+            showRedirectPopup("The game has ended", "The host has ended the game. Thanks for playing!", 5, function () {
+                window.location = "index.php?ended=1";
+            });
             return;
         }
 

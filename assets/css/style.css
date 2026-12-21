@@ -594,6 +594,45 @@ body.screen-host .clock-low { color: var(--berry); }
 body.screen-host .clock-leadin { color: var(--gold-deep); }
 
 
+/* =====================================================================
+   PHASE 12: THE "REDIRECTING YOU" POPUP
+   ===================================================================== */
+.redirect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(30, 10, 14, 0.78);
+}
+.redirect-box {
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  padding: 28px 22px;
+  border-radius: 18px;
+  background: #fffdf8;
+  border: 3px double #c9a24a;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  color: #4a1a22;
+}
+.redirect-box h2 {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.5rem;
+  margin-bottom: 10px;
+}
+.redirect-count {
+  margin: 14px 0 0;
+  font-weight: 700;
+  color: #8a5f14;
+}
+.skip-notice {
+  font-weight: 700;
+  color: #8a5f14;
+}
+
 @media print {
   html::before, body::before, body::after { display: none !important; }
   body { background: #fff !important; color: #000 !important; }

@@ -28,5 +28,10 @@ if ($player && $player["Status"] == "lobby") {
 
 clear_player_cookie();
 
-header("Location: index.php?left=1");
+// The "game over" popup sends ended=1, so the join page says "The game has finished"
+if (isset($_POST["ended"])) {
+    header("Location: index.php?ended=1");
+} else {
+    header("Location: index.php?left=1");
+}
 exit;

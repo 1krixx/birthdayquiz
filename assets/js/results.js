@@ -3,6 +3,11 @@
 
 var resultsBox = document.getElementById("results");
 
+// After the last place is shown, players get this many seconds to look at the results,
+// then the "Redirecting you" popup (5 seconds) takes them back to the join page.
+var POPUP_DELAY_SECONDS = 10;
+var popupScheduled = false;
+
 if (resultsBox) {
 
     var podium = document.getElementById("podium");
@@ -31,7 +36,9 @@ if (resultsBox) {
             return;
         }
         if (data.status === "finished") {
-            window.location = "index.php?ended=1";
+            showRedirectPopup("The game has ended", "The host has ended the game. Thanks for playing!", 5, function () {
+                window.location = "index.php?ended=1";
+            });
             return;
         }
 
@@ -49,6 +56,17 @@ if (resultsBox) {
         if (data.done && data.you) {
             finalText.textContent = "You finished " + placeWord(data.you.rank) + " with " + data.you.points + " points!";
             finalNote.classList.remove("d-none");
+        }
+
+        // Everything has been shown: after a short pause, the popup takes the player back to the join page.
+        // leave-form is the "Back to the join page" form (it also removes the player's cookie).
+        if (data.done && !popupScheduled) {
+            popupScheduled = true;
+            setTimeout(function () {
+                showRedirectPopup("That's the end of the game!", "Thanks for playing. You are being taken back to the join page", 5, function () {
+                    document.getElementById("leave-form").submit();
+                });
+            }, POPUP_DELAY_SECONDS * 1000);
         }
     }, 2000);
 }

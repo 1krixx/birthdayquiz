@@ -40,7 +40,7 @@ if ($player["Status"] != "playing") {
 close_if_time_up($conn, $room_id);
 
 // WHERE IS THE GAME UP TO?
-$stmt = mysqli_prepare($conn, "SELECT CurrentPosition, QuestionState FROM rooms WHERE RoomID = ?");
+$stmt = mysqli_prepare($conn, "SELECT CurrentPosition, QuestionState, SkippedFrom FROM rooms WHERE RoomID = ?");
 mysqli_stmt_bind_param($stmt, "i", $room_id);
 mysqli_stmt_execute($stmt);
 $room = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -52,6 +52,10 @@ $data["state"] = $room["QuestionState"];           // ready, open, closed or rev
 $data["position"] = (int)$room["CurrentPosition"];  // 0 = no question yet
 $data["total"] = (int)$total_row["total"];
 $data["question"] = null;
+$data["skip"] = null;           // set while the countdown after a "skip" is running
+if ($room["SkippedFrom"] !== null && $room["QuestionState"] == "open") {
+    $data["skip"] = array("from" => (int)$room["SkippedFrom"], "to" => (int)$room["CurrentPosition"]);
+}
 $data["answered"] = false;
 $data["yourAnswer"] = "";
 $data["activeCount"] = count_active_players($conn, $room_id);

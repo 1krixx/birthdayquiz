@@ -16,6 +16,10 @@
 // A short countdown ("3, 2, 1") before each question starts, so every phone begins together.
 define("LEAD_IN_SECONDS", 3);
 
+// When the host SKIPS a question (or jumps ahead), players are told what happened and the new
+// question starts after this many seconds ("Redirecting you to that question in 5 seconds").
+define("SKIP_LEAD_IN_SECONDS", 5);
+
 // An answer that arrives up to this many seconds after the time is up is still accepted
 // (a slow phone connection should not lose a player their answer). It earns the lowest points.
 define("ANSWER_GRACE_SECONDS", 1);

@@ -34,7 +34,7 @@ if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
 close_if_time_up($conn, $room_id);
 
 // Read the room again (it may have just changed)
-$stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState FROM rooms WHERE RoomID = ?");
+$stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState, SkippedFrom FROM rooms WHERE RoomID = ?");
 mysqli_stmt_bind_param($stmt, "i", $room_id);
 mysqli_stmt_execute($stmt);
 $room = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -50,6 +50,7 @@ $data = array(
     "total" => (int)$total_row["total"],
     "question" => null,
     "hasNext" => false,
+    "skippedFrom" => (($room["SkippedFrom"] !== null && $room["QuestionState"] == "open") ? (int)$room["SkippedFrom"] : null),
     "timeLimit" => 0,
     "msLeft" => 0,
     "startsInMs" => 0,

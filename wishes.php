@@ -7,7 +7,7 @@
 
    When the player presses Send:
      1) the wish is saved in OUR database (always),
-     2) a copy is sent to Formspree (only if FORMSPREE_URL in includes/config.php is filled in).
+     2) a copy is sent to Formspree (only if a Formspree address in includes/config.php is filled in).
    If Formspree is slow or down, the wish is still safely saved.
 */
 

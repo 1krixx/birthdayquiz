@@ -53,7 +53,8 @@ include "includes/header.php";
       <!-- Shown at the very end, with this player's own result -->
       <div id="final-note" class="party-card text-center mt-4 d-none">
         <p id="final-text" class="fs-4 fw-bold mb-3"></p>
-        <form action="leave.php" method="post">
+        <form id="leave-form" action="leave.php" method="post">
+          <input type="hidden" name="ended" value="1">
           <button type="submit" class="btn btn-outline-secondary">Back to the join page</button>
         </form>
       </div>

@@ -34,6 +34,20 @@ if (hostGame) {
     var closeForm = document.getElementById("close-form");
     var revealForm = document.getElementById("reveal-form");
     var finishForm = document.getElementById("finish-form");
+    var skipForm = document.getElementById("skip-form");
+    var skipButton = document.getElementById("skip-button");
+    var jumpForm = document.getElementById("jump-form");
+    var jumpTarget = document.getElementById("jump-target");
+    var skipNote = document.getElementById("skip-note");
+
+    var skippingCurrent = false;  // true while a question is on screen that a jump would throw away
+
+    // The question asked before a jump. It uses the question chosen in the list right now.
+    function updateJumpConfirm() {
+        jumpForm.setAttribute("data-confirm", "Skip ahead to question " + jumpTarget.value + "? Every question in between is skipped"
+            + (skippingCurrent ? ", and answers already given to this question are thrown away." : "."));
+    }
+    jumpTarget.addEventListener("change", updateJumpConfirm);
 
     var shownKey = "";            // which question (and which stage) is drawn now
     var shownBoardKey = "";       // which leaderboard is drawn now
@@ -94,6 +108,19 @@ if (hostGame) {
         } else {
             clockNumber.textContent = "";
             clockBar.style.width = "0%";
+        }
+
+        // After a skip: tell the host what was skipped while the countdown runs
+        if (leadIn && data.skippedFrom !== null) {
+            var secs = Math.max(1, Math.ceil((pollAt + data.startsInMs - now) / 1000));
+            if (data.skippedFrom >= data.position - 1) {
+                skipNote.textContent = "Skipped question " + (data.position - 1) + ". Question " + data.position + " starts in " + secs + "...";
+            } else {
+                skipNote.textContent = "Skipped from question " + data.skippedFrom + " to question " + data.position + ". It starts in " + secs + "...";
+            }
+            setVisible(skipNote, true);
+        } else {
+            setVisible(skipNote, false);
         }
 
         // During the 3, 2, 1 the question itself stays hidden, so everybody starts together
@@ -226,6 +253,40 @@ if (hostGame) {
         setVisible(nextForm, data.state === "ready" || (revealed && data.hasNext));
         nextButton.textContent = (data.state === "ready") ? "Show first question" : "Next question";
         setVisible(finishForm, revealed && !data.hasNext);
+
+        // SKIP BUTTONS. Skipping is possible while a later question exists:
+        //   open or closed question: skip it and land on the next one (position + 1)
+        //   ready or revealed:       skip the next one and land on the one after (position + 2)
+        var showing = (data.state === "open" || data.state === "closed");
+        var lowest = showing ? data.position + 1 : data.position + 2;
+        var canSkip = (lowest <= data.total);
+
+        setVisible(skipForm, canSkip);
+        setVisible(jumpForm, canSkip);
+
+        if (canSkip) {
+            var landing = showing ? data.position + 1 : data.position + 2;
+            var skippedFirst = showing ? data.position : data.position + 1;
+            skipButton.textContent = showing ? "Skip this question" : "Skip next question";
+            skipForm.setAttribute("data-confirm", "Skip question " + skippedFirst + " and go to question " + landing + "?"
+                + (showing ? " Answers already given to this question will be thrown away." : ""));
+
+            // The list: questions that cannot be jumped to (already played, or the very next one) are greyed out
+            for (var i = 0; i < jumpTarget.options.length; i++) {
+                jumpTarget.options[i].disabled = (parseInt(jumpTarget.options[i].value, 10) < lowest);
+            }
+            // If the chosen one just became unavailable, pick the first one that is available
+            if (jumpTarget.selectedOptions.length === 0 || jumpTarget.selectedOptions[0].disabled) {
+                for (var k = 0; k < jumpTarget.options.length; k++) {
+                    if (!jumpTarget.options[k].disabled) {
+                        jumpTarget.selectedIndex = k;
+                        break;
+                    }
+                }
+            }
+            skippingCurrent = showing;
+            updateJumpConfirm();
+        }
 
         tick();
     }, 2000);

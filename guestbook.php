@@ -3,7 +3,7 @@
    guestbook.php  (goes in the main folder)  -  Phase 10: the GUEST BOOK
 
    Eight boxes from the printed Guest Book page. Like the wishes, it is saved in our
-   database (always) and copied to Formspree (if FORMSPREE_URL is filled in).
+   database (always) and copied to Formspree (if a Formspree address is filled in in includes/config.php).
    It is NOT a quiz answer and never changes the score.
 */
 
