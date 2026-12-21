@@ -1,8 +1,12 @@
 // play.js: the PLAYER's game screen (loaded by play.php).
-// Every 2 seconds it asks api/game_state.php what the game is doing, and draws:
-//   - nothing yet ("get ready"),
-//   - the question with its answer buttons,
-//   - or a waiting message after the player has answered.
+// Every 2 seconds it asks api/game_state.php what the game is doing. Between those answers a
+// small timer (every 0.2 seconds) counts the clock down on the screen.
+// The screen shows, in order for each question:
+//   - "3, 2, 1" (the question is still hidden, so everybody starts together),
+//   - the question with its answer buttons and the clock,
+//   - "Time's up" and a waiting message,
+//   - after the host reveals the answer: right or wrong, your points, the correct answer
+//     and the leaderboard of all players.
 
 var playBox = document.getElementById("play");
 
@@ -17,11 +21,17 @@ if (playBox) {
     var playYours = document.getElementById("play-yours");
     var playDots = document.getElementById("play-dots");
     var playResult = document.getElementById("play-result");
+    var playCorrect = document.getElementById("play-correct");
+    var playClock = document.getElementById("play-clock");
+    var playClockNumber = document.getElementById("play-clock-number");
+    var playClockBar = document.getElementById("play-clock-bar");
 
     // drawnKey describes what is on the screen now. We only redraw when it changes,
     // so a player who is typing an answer does not lose their text every 2 seconds.
     var drawnKey = "";
     var sending = false;       // true while an answer is on its way to the server
+    var lastData = null;       // the latest answer from the server
+    var pollAt = 0;            // the moment (in this page's clock) that answer arrived
 
 
     // Shows a message, and shows or hides the three waiting dots
@@ -34,7 +44,7 @@ if (playBox) {
         }
     }
 
-    // Shows "Correct! +100 points" or "Not this time" (only after the question has closed).
+    // Shows "Correct! +950 points", "Not this time" or "No answer", with the points (after the reveal).
     // Nothing is shown for a question that has no fixed correct answer.
     function showFeedback(feedback) {
         playResult.className = "fs-3 fw-bold mb-1";
@@ -45,8 +55,11 @@ if (playBox) {
         if (feedback.correct) {
             playResult.textContent = "Correct! +" + feedback.points + " points";
             playResult.classList.add("text-success");
+        } else if (feedback.answered) {
+            playResult.textContent = "Not this time. 0 points";
+            playResult.classList.add("text-danger");
         } else {
-            playResult.textContent = "Not this time";
+            playResult.textContent = "No answer. 0 points";
             playResult.classList.add("text-danger");
         }
     }
@@ -90,12 +103,25 @@ if (playBox) {
                     // The answer is in. Show the waiting screen straight away.
                     clearAnswers();
                     showMessage("Answer sent! Waiting for the others...", true);
-                    drawnKey = "";          // the next update redraws everything properly
+                    // Remember it now, so the 0.2-second timer does not draw the buttons again
+                    lastData.answered = true;
+                    lastData.yourAnswer = answer;
+                    drawnKey = "";
+                    drawScreen();
 
                 } else if (result.reason === "closed" || result.reason === "wrong_question") {
                     clearAnswers();
-                    showMessage("Too late! That question has closed.", true);
+                    showMessage("Too late! The time for that question has run out.", true);
+                    lastData.startsInMs = 0;
+                    lastData.msLeft = 0;
+                    pollAt = performance.now();
                     drawnKey = "";
+                    drawScreen();
+
+                } else if (result.reason === "not_started") {
+                    // The countdown has not finished on the server yet: let the player tap again
+                    setAnswersEnabled(true);
+                    showMessage("Wait for the start...", false);
 
                 } else {
                     // invalid_answer or anything unexpected: let the player try again
@@ -170,6 +196,143 @@ if (playBox) {
     }
 
 
+    // Which part of the question are we in on THIS phone right now?
+    //   "leadin"  = the 3, 2, 1      "running" = the clock is running      "over" = the time has run out
+    function currentPhase() {
+        var now = performance.now();
+        var startAt = pollAt + lastData.startsInMs;
+        var deadline = startAt + lastData.msLeft;
+        if (now < startAt) {
+            return "leadin";
+        }
+        if (now < deadline) {
+            return "running";
+        }
+        return "over";
+    }
+
+    // Draws the clock number and bar. Called 5 times a second.
+    function drawClock() {
+        if (!lastData || !lastData.question || lastData.state !== "open") {
+            playClock.classList.add("d-none");
+            return;
+        }
+        playClock.classList.remove("d-none");
+
+        var now = performance.now();
+        var startAt = pollAt + lastData.startsInMs;
+        var deadline = startAt + lastData.msLeft;
+
+        if (now < startAt) {
+            playClockNumber.textContent = Math.ceil((startAt - now) / 1000);
+            playClockNumber.className = "clock-number clock-leadin";
+            playClockBar.style.width = "100%";
+        } else if (now < deadline) {
+            var left = deadline - now;
+            playClockNumber.textContent = Math.ceil(left / 1000);
+            playClockNumber.className = "clock-number" + (left <= 5000 ? " clock-low" : "");
+            playClockBar.style.width = (left / (lastData.timeLimit * 1000) * 100) + "%";
+        } else {
+            playClockNumber.textContent = "0";
+            playClockNumber.className = "clock-number clock-low";
+            playClockBar.style.width = "0%";
+        }
+    }
+
+    // Draws the whole screen from the latest answer, but only if something changed.
+    function drawScreen() {
+        var data = lastData;
+        var question = data.question;
+
+        var phase = "";
+        if (data.state === "open" && question) {
+            phase = currentPhase();
+        }
+        var key = data.state + "|" + (question ? question.id : 0) + "|" + data.answered + "|" + phase;
+
+        if (key !== drawnKey && !sending) {
+            drawnKey = key;
+            clearAnswers();
+            playYours.textContent = "";
+            playCorrect.textContent = "";
+            showFeedback(null);
+
+            if (!question) {
+                // No question yet
+                playHead.textContent = "Get ready!";
+                playInstructions.textContent = "";
+                playProgress.textContent = "";
+                playQuestion.textContent = "";
+                showMessage("The first question is coming up...", true);
+
+            } else {
+                // The sheet heading: the section title, its instructions, and "Item 7 of 12"
+                playHead.textContent = question.section;
+                playInstructions.textContent = question.instructions || "";
+                playProgress.textContent = "Item " + data.item + " of " + data.itemCount;
+                playQuestion.textContent = question.text;
+
+                if (data.state === "revealed") {
+                    // THE REVEAL: right or wrong, the points, the correct answer, everyone's scores
+                    showFeedback(data.feedback);
+                    if (data.correctAnswer !== null) {
+                        playCorrect.textContent = "The answer: " + data.correctAnswer;
+                    }
+                    if (data.standing) {
+                        var gain = data.standing.gain > 0 ? " (+" + data.standing.gain + " on this question)" : "";
+                        playYours.textContent = "You are " + placeWord(data.standing.rank) + " with " + data.standing.points + " points" + gain;
+                    }
+                    if (data.leaderboard) {
+                        drawBoard(playAnswers, data.leaderboard, data.you, data.standing);
+                    }
+                    showMessage("Waiting for the host to continue...", true);
+
+                } else if (data.state === "open" && phase === "leadin") {
+                    // THE 3, 2, 1: the question stays hidden until the start
+                    playQuestion.textContent = "Get ready!";
+                    showMessage("", false);
+
+                } else if (data.state === "open" && phase === "running" && !data.answered) {
+                    // ANSWER NOW
+                    showMessage("", false);
+                    if (question.type === "choice") {
+                        drawChoiceButtons(question);
+                    } else {
+                        drawTextBox(question);
+                    }
+
+                } else if (data.answered) {
+                    playYours.textContent = "Your answer: " + describeAnswer(question, data.yourAnswer);
+
+                } else {
+                    // The time is up and this player did not answer
+                    playYours.textContent = "You did not answer this one.";
+                }
+            }
+        }
+
+        // The messages that change as other players answer are updated every time
+        if (question && !sending && drawnKey === key) {
+            if (data.state === "open" && phase === "running" && data.answered) {
+                showMessage("Answer sent! Waiting for the others (" + data.answeredCount + " of " + data.activeCount + " answered)", true);
+            } else if (data.state === "open" && phase === "over") {
+                showMessage("Time's up! Waiting for the host to reveal the answer...", true);
+            } else if (data.state === "closed") {
+                showMessage("Time's up! Waiting for the host to reveal the answer...", true);
+            }
+        }
+
+        drawClock();
+    }
+
+    // Counts the clock down between the answers from the server
+    setInterval(function () {
+        if (lastData && lastData.ok && lastData.status === "playing") {
+            drawScreen();
+        }
+    }, 200);
+
+
     // WHAT TO DO WITH EACH ANSWER FROM THE SERVER
     startPolling(playBox.dataset.api, function (data) {
 
@@ -197,72 +360,8 @@ if (playBox) {
             return;
         }
 
-        var question = data.question;
-
-        // Work out what should be on the screen, and redraw only if it changed
-        var key = data.state + "|" + (question ? question.id : 0) + "|" + data.answered;
-
-        if (key !== drawnKey && !sending) {
-            drawnKey = key;
-            clearAnswers();
-            playYours.textContent = "";
-            showFeedback(null);
-
-            if (!question) {
-                // No question yet
-                playHead.textContent = "Get ready!";
-                playInstructions.textContent = "";
-                playProgress.textContent = "";
-                playQuestion.textContent = "";
-                showMessage("The first question is coming up...", true);
-
-            } else {
-                // The sheet heading: the section title, its instructions, and "Item 7 of 12"
-                playHead.textContent = question.section;
-                playInstructions.textContent = question.instructions || "";
-                playProgress.textContent = "Item " + data.item + " of " + data.itemCount;
-                playQuestion.textContent = question.text;
-
-                if (data.state === "leaderboard") {
-                    // THE SECTION LEADERBOARD
-                    playQuestion.textContent = "Leaderboard after " + question.section;
-                    drawBoard(playAnswers, data.leaderboard, data.you, data.standing);
-                    if (data.standing) {
-                        var gain = data.standing.sectionPoints > 0 ? " (+" + data.standing.sectionPoints + " this section)" : "";
-                        playYours.textContent = "You are " + placeWord(data.standing.rank) + " with " + data.standing.points + " points" + gain;
-                    }
-                    showFeedback(data.feedback);
-                    showMessage("Waiting for the host to continue...", true);
-
-                } else if (data.state === "open" && !data.answered) {
-                    // ANSWER NOW
-                    showMessage("", false);
-                    if (question.type === "choice") {
-                        drawChoiceButtons(question);
-                    } else {
-                        drawTextBox(question);
-                    }
-
-                } else if (data.answered) {
-                    playYours.textContent = "Your answer: " + describeAnswer(question, data.yourAnswer);
-                    showFeedback(data.feedback);
-
-                } else {
-                    // The question is closed and this player did not answer
-                    playYours.textContent = "You did not answer this one.";
-                }
-            }
-        }
-
-        // The messages that change as other players answer are updated every time
-        if (question && !sending) {
-            if (data.state === "open" && data.answered) {
-                showMessage("Answer sent! Waiting for the others (" + data.answeredCount + " of " + data.activeCount + " answered)", true);
-            } else if (data.state === "closed" && data.awaitingReview) {
-                showMessage("Answers are closed. The host is checking the answers...", true);
-            } else if (data.state === "closed") {
-                showMessage("Answers are closed. Waiting for the next question...", true);
-            }
-        }
+        lastData = data;
+        pollAt = performance.now();
+        drawScreen();
     }, 2000);
 }

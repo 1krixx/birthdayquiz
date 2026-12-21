@@ -1,18 +1,22 @@
 // hostgame.js: the HOST's game screen (loaded by host/game.php).
-// Every 2 seconds it asks api/host_game_state.php what is happening, then shows:
-// the current question and progress, or the section leaderboard,
-// and only the buttons that make sense right now.
+// Every 2 seconds it asks api/host_game_state.php what is happening.
+// Between those answers a small timer (every 0.2 seconds) counts the clock down on the screen.
+//
+// The states of a question:
+//   ready    -> nothing shown yet            button: Next question
+//   open     -> 3, 2, 1 then the clock runs  buttons: Close now (and Reveal answer once the time is up)
+//   closed   -> time is up                   button: Reveal answer
+//   revealed -> correct answer + leaderboard buttons: Next question, or Finish game
 
 var hostGame = document.getElementById("host-game");
 
 if (hostGame) {
 
     var gameCount = document.getElementById("player-count");
-    var questionBlock = document.getElementById("question-block");
     var gameSection = document.getElementById("game-section");
     var gameInstructions = document.getElementById("game-instructions");
-    var reviewNote = document.getElementById("review-note");
-    var reviewLink = document.getElementById("review-link");
+    var clockNumber = document.getElementById("clock-number");
+    var clockBar = document.getElementById("clock-bar");
     var gameQuestion = document.getElementById("game-question");
     var gameOptions = document.getElementById("game-options");
     var gameCorrect = document.getElementById("game-correct");
@@ -28,11 +32,13 @@ if (hostGame) {
     var nextForm = document.getElementById("next-form");
     var nextButton = document.getElementById("next-button");
     var closeForm = document.getElementById("close-form");
-    var boardForm = document.getElementById("board-form");
+    var revealForm = document.getElementById("reveal-form");
     var finishForm = document.getElementById("finish-form");
 
-    var shownQuestionId = -1;     // which question is drawn now (so we only redraw it when it changes)
+    var shownKey = "";            // which question (and which stage) is drawn now
     var shownBoardKey = "";       // which leaderboard is drawn now
+    var lastData = null;          // the latest answer from the server
+    var pollAt = 0;               // the moment (in this page's clock) that answer arrived
 
     // Shows (true) or hides (false) an element. d-none is a Bootstrap class that hides.
     function setVisible(element, visible) {
@@ -42,6 +48,66 @@ if (hostGame) {
             element.classList.add("d-none");
         }
     }
+
+    // THE CLOCK. Called 5 times a second. It works only from the numbers of the last answer
+    // from the server, so no clock on the host's computer decides anything important.
+    function tick() {
+        if (!lastData) {
+            return;
+        }
+        var data = lastData;
+        var now = performance.now();
+
+        // No clock is needed before the first question or after the reveal
+        setVisible(clockNumber.parentNode, data.state === "open" || data.state === "closed");
+
+        var leadIn = false;       // the 3, 2, 1 is running
+        var timeUp = false;       // the question's time has run out
+
+        if (data.state === "open") {
+            var startAt = pollAt + data.startsInMs;
+            var deadline = startAt + data.msLeft;
+
+            if (now < startAt) {
+                leadIn = true;
+                clockNumber.textContent = Math.ceil((startAt - now) / 1000);
+                clockNumber.className = "clock-number clock-leadin";
+                clockBar.style.width = "100%";
+            } else if (now < deadline) {
+                var left = deadline - now;
+                clockNumber.textContent = Math.ceil(left / 1000);
+                clockNumber.className = "clock-number" + (left <= 5000 ? " clock-low" : "");
+                clockBar.style.width = (left / (data.timeLimit * 1000) * 100) + "%";
+            } else {
+                timeUp = true;
+                clockNumber.textContent = "0";
+                clockNumber.className = "clock-number clock-low";
+                clockBar.style.width = "0%";
+            }
+
+        } else if (data.state === "closed" || data.state === "revealed") {
+            timeUp = true;
+            clockNumber.textContent = (data.state === "closed") ? "Time's up!" : "";
+            clockNumber.className = "clock-number clock-low";
+            clockBar.style.width = "0%";
+
+        } else {
+            clockNumber.textContent = "";
+            clockBar.style.width = "0%";
+        }
+
+        // During the 3, 2, 1 the question itself stays hidden, so everybody starts together
+        setVisible(gameQuestion, !leadIn);
+        if (data.question && data.question.type === "choice") {
+            setVisible(gameOptions, !leadIn);
+        }
+
+        // The buttons that depend on the clock
+        setVisible(closeForm, data.state === "open" && !leadIn && !timeUp);
+        setVisible(revealForm, data.state === "closed" || (data.state === "open" && timeUp));
+    }
+    setInterval(tick, 200);
+
 
     startPolling(hostGame.dataset.api, function (data) {
 
@@ -58,17 +124,16 @@ if (hostGame) {
             return;
         }
 
+        lastData = data;
+        pollAt = performance.now();
+
         var question = data.question;
-        var showingBoard = (data.state === "leaderboard");
+        var revealed = (data.state === "revealed");
 
-        // QUESTION OR LEADERBOARD?
-        setVisible(questionBlock, !showingBoard);
-        setVisible(gameBoard, showingBoard);
-
-        // THE QUESTION (redrawn only when a different question appears)
-        var questionId = question ? question.id : 0;
-        if (questionId !== shownQuestionId) {
-            shownQuestionId = questionId;
+        // THE QUESTION (redrawn only when a different question appears, or when it is revealed)
+        var key = (question ? question.id : 0) + "|" + revealed;
+        if (key !== shownKey) {
+            shownKey = key;
 
             gameOptions.innerHTML = "";
 
@@ -80,21 +145,27 @@ if (hostGame) {
                 setVisible(gameCorrect, false);
 
             } else {
-                // For example: "Younger or Older - item 7 of 12 (question 7 of 69 in the whole game)"
+                // For example: "Younger or Older - item 7 of 10 - Question 7 of 51"
                 gameSection.textContent = question.section + " \u00B7 Item " + data.item + " of " + data.itemCount
-                                        + " \u00B7 Question " + data.position + " of " + data.total;
+                                        + " \u00B7 Question " + data.position + " of " + data.total
+                                        + " \u00B7 " + data.timeLimit + " seconds";
                 gameInstructions.textContent = question.instructions || "";
                 gameQuestion.textContent = question.text;
 
-                // The options, one per line. The correct one is made bold with a tick.
+                // The options, one per line. After the reveal: the right one ticked, and how many chose each.
                 if (question.type === "choice") {
                     for (var i = 0; i < question.options.length; i++) {
                         var item = document.createElement("li");
-                        item.textContent = question.options[i];
-                        if (question.options[i] === question.correct) {
-                            item.classList.add("fw-bold");
-                            item.textContent = question.options[i] + " \u2713";
+                        var text = question.options[i];
+
+                        if (revealed && data.counts) {
+                            text = text + "  (" + data.counts[i] + ")";
                         }
+                        if (revealed && question.options[i] === question.correct) {
+                            item.classList.add("fw-bold", "correct-option");
+                            text = text + " \u2713";
+                        }
+                        item.textContent = text;       // textContent = plain text, never code
                         gameOptions.appendChild(item);
                     }
                     setVisible(gameOptions, true);
@@ -102,22 +173,27 @@ if (hostGame) {
                     setVisible(gameOptions, false);
                 }
 
-                // The correct answer in words (only the host sees this)
-                if (question.correct !== "") {
-                    gameCorrect.textContent = "Correct answer (only you can see this): " + question.correct;
+                // The correct answer in words: only AFTER the reveal
+                if (revealed) {
+                    if (question.correct !== "") {
+                        gameCorrect.textContent = "Correct answer: " + question.correct;
+                    } else {
+                        gameCorrect.textContent = "This question has no answer set in the Answer key.";
+                    }
+                    setVisible(gameCorrect, true);
                 } else {
-                    gameCorrect.textContent = "This question has no fixed correct answer.";
+                    setVisible(gameCorrect, false);
                 }
-                setVisible(gameCorrect, true);
             }
         }
 
-        // THE SECTION LEADERBOARD (redrawn only when it changes)
-        if (showingBoard && data.leaderboard) {
+        // THE LEADERBOARD: only after the reveal (redrawn only when it changes)
+        setVisible(gameBoard, revealed && data.leaderboard !== null);
+        if (revealed && data.leaderboard) {
             var boardKey = JSON.stringify(data.leaderboard);
             if (boardKey !== shownBoardKey) {
                 shownBoardKey = boardKey;
-                boardTitle.textContent = "Leaderboard after " + question.section;
+                boardTitle.textContent = "Leaderboard";
                 drawBoard(boardList, data.leaderboard, "", null);
                 var more = data.playerTotal - data.leaderboard.length;
                 boardMore.textContent = more > 0 ? "and " + more + " more players" : "";
@@ -146,45 +222,11 @@ if (hostGame) {
             setVisible(waitingTitle, false);
         }
 
-        // THE BUTTONS: only the ones that make sense right now
-        //   ready       -> Show first question
-        //   open        -> Close question
-        //   closed      -> Show leaderboard (if the section is finished) or Next question
-        //   leaderboard -> Start the next section, or Finish game (after the last section)
-        setVisible(closeForm, data.state === "open");
+        // THE BUTTONS that do not depend on the clock (tick() does the others)
+        setVisible(nextForm, data.state === "ready" || (revealed && data.hasNext));
+        nextButton.textContent = (data.state === "ready") ? "Show first question" : "Next question";
+        setVisible(finishForm, revealed && !data.hasNext);
 
-        // A section the host marks by hand: the leaderboard waits until the review is confirmed
-        var reviewBlocks = (data.needsReview && !data.confirmed);
-        setVisible(boardForm, data.state === "closed" && data.sectionEnd && !reviewBlocks);
-
-        // "Review answers" shows once a typed section has at least one closed question
-        setVisible(reviewLink, data.needsReview && (data.state === "closed" || data.state === "leaderboard"));
-        if (data.needsReview && data.state === "closed") {
-            if (data.sectionEnd && !data.confirmed) {
-                reviewNote.textContent = "Last item done. Review the answers (" + data.pendingReview + " still waiting), then confirm to show the leaderboard.";
-            } else if (data.pendingReview > 0) {
-                reviewNote.textContent = data.pendingReview + " typed answers are waiting for your review. You can do it now or after the last item.";
-            } else {
-                reviewNote.textContent = "";
-            }
-            setVisible(reviewNote, reviewNote.textContent !== "");
-        } else {
-            setVisible(reviewNote, false);
-        }
-
-        var showNext = (data.state === "ready")
-                    || (data.state === "closed" && !data.sectionEnd && data.hasNext)
-                    || (data.state === "leaderboard" && data.hasNext);
-        setVisible(nextForm, showNext);
-
-        if (data.state === "ready") {
-            nextButton.textContent = "Show first question";
-        } else if (data.state === "leaderboard") {
-            nextButton.textContent = "Start the next section";
-        } else {
-            nextButton.textContent = "Next question";
-        }
-
-        setVisible(finishForm, data.state === "leaderboard" && !data.hasNext);
+        tick();
     }, 2000);
 }

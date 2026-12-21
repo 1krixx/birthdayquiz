@@ -1,9 +1,10 @@
 <?php
 /*
-   host_game_state.php  (goes in the api folder)  -  Phase 7: what the HOST's game screen asks for
+   host_game_state.php  (goes in the api folder)  -  Phase 11: what the HOST's game screen asks for
 
    Only the signed-in host who OWNS the room gets an answer.
-   Unlike the players' version, this one includes the correct answer, for the host to read.
+   The correct answer is NOT sent while the question is open or closed. It is sent only after
+   the host presses "Reveal answer", so a screen shared with the room cannot spoil it.
 */
 
 include "../includes/session.php";
@@ -22,14 +23,21 @@ if (isset($_GET["room"])) {
 }
 
 // The room must exist AND belong to this host
-$stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState FROM rooms WHERE RoomID = ? AND AdminID = ?");
+$stmt = mysqli_prepare($conn, "SELECT Status FROM rooms WHERE RoomID = ? AND AdminID = ?");
 mysqli_stmt_bind_param($stmt, "ii", $room_id, $admin_id);
 mysqli_stmt_execute($stmt);
-$room = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-
-if (!$room) {
+if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
     send_json(array("ok" => false, "reason" => "no_room"));
 }
+
+// If the time has run out, close the question first
+close_if_time_up($conn, $room_id);
+
+// Read the room again (it may have just changed)
+$stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState FROM rooms WHERE RoomID = ?");
+mysqli_stmt_bind_param($stmt, "i", $room_id);
+mysqli_stmt_execute($stmt);
+$room = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 $total_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS total FROM questions WHERE Position IS NOT NULL"));
 $position = (int)$room["CurrentPosition"];
@@ -37,16 +45,16 @@ $position = (int)$room["CurrentPosition"];
 $data = array(
     "ok" => true,
     "status" => $room["Status"],
-    "state" => $room["QuestionState"],
+    "state" => $room["QuestionState"],     // ready, open, closed or revealed
     "position" => $position,
     "total" => (int)$total_row["total"],
     "question" => null,
     "hasNext" => false,
-    "sectionEnd" => false,
-    "needsReview" => false,       // is this a section the host marks by hand?
-    "confirmed" => false,         // has the host confirmed that review?
-    "pendingReview" => 0,         // typed answers still waiting for the host
+    "timeLimit" => 0,
+    "msLeft" => 0,
+    "startsInMs" => 0,
     "leaderboard" => null,
+    "counts" => null,
     "activeCount" => count_active_players($conn, $room_id),
     "answeredCount" => 0,
     "waitingOn" => array()
@@ -62,8 +70,8 @@ $data["hasNext"] = ($next_row["total"] > 0);
 if ($position > 0) {
 
     $q_stmt = mysqli_prepare($conn, "SELECT questions.QuestionID, questions.QuestionType, questions.QuestionText,
-                                            questions.Options, questions.CorrectAnswer, questions.SectionID, sections.Title,
-                                            sections.NeedsReview
+                                            questions.Options, questions.CorrectAnswer, questions.SectionID,
+                                            questions.TimeLimit, sections.Title, sections.Instructions
                                      FROM questions
                                      JOIN sections ON questions.SectionID = sections.SectionID
                                      WHERE questions.Position = ?");
@@ -74,55 +82,67 @@ if ($position > 0) {
     if ($question) {
         $options = split_options($question["Options"]);
 
-        // The correct answer as TEXT the host can read. For a "choice" question the stored
-        // value is the option's number, so we look up that option's words.
-        $correct = (string)$question["CorrectAnswer"];
-        if ($question["QuestionType"] == "choice" && ctype_digit($correct) && $correct >= 1 && $correct <= count($options)) {
-            $correct = $options[(int)$correct - 1];
-        }
-
         $data["question"] = array(
             "id" => (int)$question["QuestionID"],
             "type" => $question["QuestionType"],
             "text" => $question["QuestionText"],
             "section" => $question["Title"],
+            "instructions" => (string)$question["Instructions"],
             "options" => $options,
-            "correct" => $correct
+            "correct" => ""         // filled in below, ONLY after the reveal
         );
 
         // "7 of 12" inside the section
         $progress = section_progress($conn, $question["SectionID"], $position);
         $data["item"] = $progress["item"];
         $data["itemCount"] = $progress["count"];
-        $data["sectionId"] = (int)$question["SectionID"];
 
-        // Is this a section the host must review? How many answers are still waiting?
-        if ($question["NeedsReview"] == 1) {
-            $data["needsReview"] = true;
-            $data["confirmed"] = section_is_confirmed($conn, $room_id, $question["SectionID"]);
-
-            $p_stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total
-                                             FROM answers JOIN questions ON questions.QuestionID = answers.QuestionID
-                                             WHERE answers.RoomID = ? AND questions.SectionID = ? AND answers.ReviewStatus = 'pending'");
-            mysqli_stmt_bind_param($p_stmt, "ii", $room_id, $question["SectionID"]);
-            mysqli_stmt_execute($p_stmt);
-            $p_row = mysqli_fetch_assoc(mysqli_stmt_get_result($p_stmt));
-            $data["pendingReview"] = (int)$p_row["total"];
+        // THE CLOCK
+        $data["timeLimit"] = (int)$question["TimeLimit"];
+        $clock = question_clock($conn, $room_id);
+        if ($clock && $room["QuestionState"] == "open") {
+            if ($clock["elapsedMs"] < 0) {
+                $data["startsInMs"] = -$clock["elapsedMs"];
+                $data["msLeft"] = $clock["timeLimit"] * 1000;
+            } else {
+                $data["msLeft"] = max(0, $clock["timeLimit"] * 1000 - $clock["elapsedMs"]);
+            }
         }
 
         $data["answeredCount"] = count_answered_active($conn, $room_id, $question["QuestionID"]);
 
-        // Is this the LAST question of its section? (Then the leaderboard comes next.)
-        $sec_stmt = mysqli_prepare($conn, "SELECT SectionID FROM questions WHERE Position > ? ORDER BY Position LIMIT 1");
-        mysqli_stmt_bind_param($sec_stmt, "i", $position);
-        mysqli_stmt_execute($sec_stmt);
-        $following = mysqli_fetch_assoc(mysqli_stmt_get_result($sec_stmt));
-        $data["sectionEnd"] = (!$following || $following["SectionID"] != $question["SectionID"]);
+        // AFTER THE REVEAL: the correct answer, how many chose each option, and the leaderboard
+        if ($room["QuestionState"] == "revealed") {
 
-        // The leaderboard for the host's screen (top 10)
-        if ($room["QuestionState"] == "leaderboard") {
-            $board = get_leaderboard($conn, $room_id, $question["SectionID"]);
-            $data["leaderboard"] = board_for_screen($board);
+            $correct = (string)$question["CorrectAnswer"];
+            if ($question["QuestionType"] == "choice" && ctype_digit($correct) && $correct >= 1 && $correct <= count($options)) {
+                $correct = $options[(int)$correct - 1];
+            }
+            $data["question"]["correct"] = $correct;
+
+            // How many players chose each option (choice questions only)
+            if ($question["QuestionType"] == "choice") {
+                $counts = array();
+                for ($i = 0; $i < count($options); $i++) {
+                    $counts[] = 0;
+                }
+                $c_stmt = mysqli_prepare($conn, "SELECT AnswerText, COUNT(*) AS total FROM answers
+                                                 WHERE RoomID = ? AND QuestionID = ? GROUP BY AnswerText");
+                mysqli_stmt_bind_param($c_stmt, "ii", $room_id, $question["QuestionID"]);
+                mysqli_stmt_execute($c_stmt);
+                $c_result = mysqli_stmt_get_result($c_stmt);
+                while ($c_row = mysqli_fetch_assoc($c_result)) {
+                    $index = (int)$c_row["AnswerText"] - 1;
+                    if ($index >= 0 && $index < count($counts)) {
+                        $counts[$index] = (int)$c_row["total"];
+                    }
+                }
+                $data["counts"] = $counts;
+            }
+
+            // The leaderboard for the host's screen (top 10, in descending order of points)
+            $board = get_leaderboard($conn, $room_id, 0, $question["QuestionID"]);
+            $data["leaderboard"] = board_for_screen($board, 10);
             $data["playerTotal"] = count($board);
         }
 

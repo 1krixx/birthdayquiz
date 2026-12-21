@@ -1,16 +1,15 @@
 <?php
 /*
-   game.php  (goes in the host folder)  -  Phases 7 to 10: the host's game screen
+   game.php  (goes in the host folder)  -  Phase 11: the host's game screen (timed questions)
 
-   The host controls the game from here:
-     Next question   - shows the next question and opens it for answers
-     Close question  - shuts the answers early (it also closes by itself when every
-                       connected player has answered)
-     Review answers  - (typed sections only) opens review.php, where you mark each answer
-                       Correct or Incorrect and confirm. The leaderboard waits for that.
-     Show leaderboard - after the LAST question of a section, shows everyone's scores
-     Finish game     - after the last leaderboard, starts the winners' reveal
-     End game        - ends the game at once, with no reveal
+   HOW ONE QUESTION GOES
+     1. Next question  - a short 3, 2, 1 countdown, then every player sees the question and the
+                         clock runs. Faster correct answers earn more points.
+     2. The time runs out (or every player has answered, or you press "Close now").
+     3. Reveal answer  - YOU press it. Players then see if they were right, their points,
+                         the correct answer and the leaderboard of all players.
+     4. Next question  - and so on. After the last question: Finish game (the winners' reveal).
+     End game          - ends the game at once, with no reveal.
 
    PHP handles the button clicks and builds the frame. assets/js/hostgame.js asks
    api/host_game_state.php every 2 seconds and fills in the question and the progress.
@@ -22,18 +21,9 @@ include "../includes/functions.php";
 
 $admin_id = $_SESSION["admin_id"];
 
-// Two small helper functions used by the buttons below.
-// Which section does the question at this Position belong to? (0 if there is none)
-function section_of($conn, $position) {
-    $stmt = mysqli_prepare($conn, "SELECT SectionID FROM questions WHERE Position = ?");
-    mysqli_stmt_bind_param($stmt, "i", $position);
-    mysqli_stmt_execute($stmt);
-    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-    return $row ? (int)$row["SectionID"] : 0;
-}
-// The question that comes after this Position (its Position and SectionID), or nothing if it was the last
+// A small helper: the question that comes after this Position (its Position), or nothing if it was the last
 function question_after($conn, $position) {
-    $stmt = mysqli_prepare($conn, "SELECT Position, SectionID FROM questions WHERE Position > ? ORDER BY Position LIMIT 1");
+    $stmt = mysqli_prepare($conn, "SELECT Position FROM questions WHERE Position > ? ORDER BY Position LIMIT 1");
     mysqli_stmt_bind_param($stmt, "i", $position);
     mysqli_stmt_execute($stmt);
     return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -59,28 +49,27 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
     mysqli_stmt_execute($stmt);
     $info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
-    // NEXT QUESTION
-    if ($action == "next" && $info && in_array($info["QuestionState"], array("ready", "closed", "leaderboard"))) {
+    // NEXT QUESTION (only at the very start, or after an answer was revealed)
+    if ($action == "next" && $info && in_array($info["QuestionState"], array("ready", "revealed"))) {
 
         $next = question_after($conn, $info["CurrentPosition"]);
 
-        // A finished section must show its leaderboard before the next section starts.
-        // So from "closed" the host may only carry on INSIDE the same section.
-        $crosses_section = ($next && $info["CurrentPosition"] > 0
-                            && $next["SectionID"] != section_of($conn, $info["CurrentPosition"]));
-
-        if ($next && !($info["QuestionState"] == "closed" && $crosses_section)) {
-            // Open it. The WHERE part repeats the checks, so a double click cannot skip a question.
+        if ($next) {
+            // The question starts LEAD_IN_SECONDS from now (the 3, 2, 1 countdown).
+            // The time is worked out by the database, in thousandths of a second.
+            // The WHERE part repeats the checks, so a double click cannot skip a question.
+            $lead_in = LEAD_IN_SECONDS * 1000000;
             $open = mysqli_prepare($conn, "UPDATE rooms
-                                           SET CurrentPosition = ?, QuestionState = 'open', QuestionOpenedAt = NOW()
+                                           SET CurrentPosition = ?, QuestionState = 'open',
+                                               QuestionOpenedAt = DATE_ADD(NOW(3), INTERVAL ? MICROSECOND)
                                            WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
-                                           AND QuestionState IN ('ready', 'closed', 'leaderboard') AND CurrentPosition = ?");
-            mysqli_stmt_bind_param($open, "iiii", $next["Position"], $room_id, $admin_id, $info["CurrentPosition"]);
+                                           AND QuestionState IN ('ready', 'revealed') AND CurrentPosition = ?");
+            mysqli_stmt_bind_param($open, "iiiii", $next["Position"], $lead_in, $room_id, $admin_id, $info["CurrentPosition"]);
             mysqli_stmt_execute($open);
         }
     }
 
-    // CLOSE THE QUESTION (stop accepting answers)
+    // CLOSE NOW (stop accepting answers before the time is up)
     if ($action == "close") {
         $close = mysqli_prepare($conn, "UPDATE rooms SET QuestionState = 'closed'
                                         WHERE RoomID = ? AND AdminID = ? AND Status = 'playing' AND QuestionState = 'open'");
@@ -88,35 +77,26 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
         mysqli_stmt_execute($close);
     }
 
-    // SHOW THE SECTION LEADERBOARD: only when a question has closed AND it was the last of its section
-    if ($action == "leaderboard" && $info && $info["QuestionState"] == "closed" && $info["CurrentPosition"] > 0) {
-
-        $next = question_after($conn, $info["CurrentPosition"]);
-
-        $this_section = section_of($conn, $info["CurrentPosition"]);
-
-        // A section the host marks by hand cannot show its leaderboard until the host has CONFIRMED the review
-        $review_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT NeedsReview FROM sections WHERE SectionID = " . (int)$this_section));
-        $review_done = true;
-        if ($review_row && $review_row["NeedsReview"] == 1) {
-            $review_done = section_is_confirmed($conn, $room_id, $this_section);
-        }
-
-        if ($review_done && (!$next || $next["SectionID"] != $this_section)) {
-            $show = mysqli_prepare($conn, "UPDATE rooms SET QuestionState = 'leaderboard'
-                                           WHERE RoomID = ? AND AdminID = ? AND Status = 'playing'
-                                           AND QuestionState = 'closed' AND CurrentPosition = ?");
-            mysqli_stmt_bind_param($show, "iii", $room_id, $admin_id, $info["CurrentPosition"]);
-            mysqli_stmt_execute($show);
-        }
+    // REVEAL THE ANSWER: allowed once the question is closed, or once the full time has passed.
+    // (The 1 second of grace time for slow phones is skipped: after the reveal no answer is accepted.)
+    if ($action == "reveal") {
+        $reveal = mysqli_prepare($conn, "UPDATE rooms
+                                         JOIN questions ON questions.Position = rooms.CurrentPosition
+                                         SET rooms.QuestionState = 'revealed'
+                                         WHERE rooms.RoomID = ? AND rooms.AdminID = ? AND rooms.Status = 'playing'
+                                         AND (rooms.QuestionState = 'closed'
+                                              OR (rooms.QuestionState = 'open'
+                                                  AND TIMESTAMPDIFF(MICROSECOND, rooms.QuestionOpenedAt, NOW(3)) >= questions.TimeLimit * 1000000))");
+        mysqli_stmt_bind_param($reveal, "ii", $room_id, $admin_id);
+        mysqli_stmt_execute($reveal);
     }
 
-    // FINISH THE GAME AND START THE WINNERS' REVEAL: only from the last leaderboard
-    if ($action == "finish" && $info && $info["QuestionState"] == "leaderboard"
+    // FINISH THE GAME AND START THE WINNERS' REVEAL: only after the last answer was revealed
+    if ($action == "finish" && $info && $info["QuestionState"] == "revealed"
         && !question_after($conn, $info["CurrentPosition"])) {
 
         $finish = mysqli_prepare($conn, "UPDATE rooms SET Status = 'results', RevealStep = 0
-                                         WHERE RoomID = ? AND AdminID = ? AND Status = 'playing' AND QuestionState = 'leaderboard'");
+                                         WHERE RoomID = ? AND AdminID = ? AND Status = 'playing' AND QuestionState = 'revealed'");
         mysqli_stmt_bind_param($finish, "ii", $room_id, $admin_id);
         mysqli_stmt_execute($finish);
     }
@@ -129,7 +109,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
         mysqli_stmt_execute($end);
     }
 
-    // Reload the page so a refresh does not repeat the click
+// Reload the page so a refresh does not repeat the click
     header("Location: game.php?id=" . $room_id);
     exit;
 }
@@ -180,16 +160,23 @@ include "../includes/header.php";
 
         <div class="party-card">
 
-          <!-- The question and the progress. Hidden while the leaderboard shows. -->
+          <!-- The question, the clock and the progress. Hidden while the leaderboard shows. -->
           <div id="question-block">
 
           <p id="game-section" class="text-uppercase fw-bold small text-muted mb-1"></p>
           <p id="game-instructions" class="small text-muted mb-1"></p>
+
+          <!-- THE CLOCK: a big number and a bar that empties -->
+          <div class="clock-wrap text-center">
+            <div id="clock-number" class="clock-number">-</div>
+            <div class="clock-track"><div id="clock-bar" class="clock-bar"></div></div>
+          </div>
+
           <h2 id="game-question" class="h3 question-text">Loading...</h2>
 
-          <!-- The options (for tap-to-answer questions). The right one is highlighted for the host. -->
+          <!-- The options. After the reveal the right one is ticked and each shows how many chose it. -->
           <ol id="game-options" class="text-start d-none"></ol>
-          <p id="game-correct" class="small text-muted d-none"></p>
+          <p id="game-correct" class="fs-5 fw-bold d-none"></p>
 
           <hr>
 
@@ -200,16 +187,15 @@ include "../includes/header.php";
           </div>
 
           <!-- The players who still have not answered -->
-          <p id="review-note" class="alert alert-warning small d-none"></p>
-
           <p id="waiting-title" class="small mb-1 d-none">Still to answer:</p>
           <div id="waiting-list"></div>
 
           </div>
 
-          <!-- THE SECTION LEADERBOARD (hostgame.js fills it in and shows it at the right moment) -->
+          <!-- THE LEADERBOARD (hostgame.js fills it in after the reveal) -->
           <div id="game-board" class="d-none">
-            <h2 id="board-title" class="h3 question-text text-center"></h2>
+            <hr>
+            <h2 id="board-title" class="h3 question-text text-center">Leaderboard</h2>
             <div id="board-list"></div>
             <p id="board-more" class="small text-muted text-center mt-2 mb-0"></p>
           </div>
@@ -228,16 +214,13 @@ include "../includes/header.php";
           <form id="close-form" action="game.php" method="post" class="d-none">
             <input type="hidden" name="action" value="close">
             <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
-            <button type="submit" class="btn btn-warning btn-lg">Close question</button>
+            <button type="submit" class="btn btn-warning btn-lg">Close now</button>
           </form>
 
-          <!-- Only for typed sections: the host marks the answers on review.php -->
-          <a id="review-link" href="review.php?id=<?php echo $room["RoomID"]; ?>" class="btn btn-primary btn-lg d-none">Review answers</a>
-
-          <form id="board-form" action="game.php" method="post" class="d-none">
-            <input type="hidden" name="action" value="leaderboard">
+          <form id="reveal-form" action="game.php" method="post" class="d-none">
+            <input type="hidden" name="action" value="reveal">
             <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
-            <button type="submit" class="btn btn-info btn-lg">Show leaderboard</button>
+            <button type="submit" class="btn btn-info btn-lg">Reveal answer</button>
           </form>
 
           <form id="finish-form" action="game.php" method="post" class="d-none">

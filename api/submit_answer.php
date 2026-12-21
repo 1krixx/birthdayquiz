@@ -29,6 +29,8 @@ if ($player["Status"] != "playing") {
 $room_id = $player["RoomID"];
 
 // 3) ARE ANSWERS OPEN RIGHT NOW? And which question is showing?
+// First: if the time has run out, close the question (this is how it closes by itself).
+close_if_time_up($conn, $room_id);
 $stmt = mysqli_prepare($conn, "SELECT CurrentPosition, QuestionState FROM rooms WHERE RoomID = ?");
 mysqli_stmt_bind_param($stmt, "i", $room_id);
 mysqli_stmt_execute($stmt);
@@ -40,7 +42,7 @@ if ($room["QuestionState"] != "open") {
 
 // (NeedsReview comes from the section: 1 means the host marks the typed answers by hand)
 $q_stmt = mysqli_prepare($conn, "SELECT questions.QuestionID, questions.QuestionType, questions.Options, questions.CorrectAnswer,
-                                        questions.Points, sections.NeedsReview
+                                        questions.Points, questions.TimeLimit, sections.NeedsReview
                                  FROM questions
                                  JOIN sections ON sections.SectionID = questions.SectionID
                                  WHERE questions.Position = ?");
@@ -60,6 +62,20 @@ if (isset($_POST["question"])) {
 }
 if ($posted_question != $question["QuestionID"]) {
     send_json(array("ok" => false, "reason" => "wrong_question"));
+}
+
+// 4b) THE CLOCK. The server measures the time itself, using the database clock.
+// Before the start (still counting 3, 2, 1) no answer is accepted. After the time and the
+// short grace time, no answer is accepted either.
+$clock = question_clock($conn, $room_id);
+if (!$clock) {
+    send_json(array("ok" => false, "reason" => "closed"));
+}
+if ($clock["elapsedMs"] < 0) {
+    send_json(array("ok" => false, "reason" => "not_started"));
+}
+if ($clock["elapsedMs"] >= ($clock["timeLimit"] + ANSWER_GRACE_SECONDS) * 1000) {
+    send_json(array("ok" => false, "reason" => "closed"));
 }
 
 // 5) IS THE ANSWER ALLOWED?
@@ -98,7 +114,7 @@ if ($question["NeedsReview"] == 1) {
     $is_correct = 0;
     $points = 0;
 } else {
-    $score = score_answer($question, $answer);
+    $score = score_answer($question, $answer, $clock["elapsedMs"]);      // faster = more points
     $is_correct = $score["correct"] ? 1 : 0;
     $points = $score["points"];
 }
@@ -107,7 +123,7 @@ if ($question["NeedsReview"] == 1) {
 // (UNIQUE rule). try / catch turns that refusal into a friendly reply instead of a crash.
 try {
     $insert = mysqli_prepare($conn, "INSERT INTO answers (RoomID, PlayerID, QuestionID, AnswerText, AnsweredAt, IsCorrect, PointsAwarded, ReviewStatus)
-                                     VALUES (?, ?, ?, ?, NOW(), ?, ?, ?)");
+                                     VALUES (?, ?, ?, ?, NOW(3), ?, ?, ?)");
     mysqli_stmt_bind_param($insert, "iiisiis", $room_id, $player["PlayerID"], $question["QuestionID"], $answer, $is_correct, $points, $review_status);
     mysqli_stmt_execute($insert);
 } catch (mysqli_sql_exception $e) {
@@ -115,12 +131,13 @@ try {
 }
 
 // 8) EVERYONE ANSWERED? If every connected player has answered, close the question
-// automatically. "AND QuestionState = 'open'" and "AND CurrentPosition = ?" make sure
+// automatically (unless CLOSE_WHEN_ALL_ANSWERED is false in gamerules.php).
+// "AND QuestionState = 'open'" and "AND CurrentPosition = ?" make sure
 // we only close THIS question, and only once.
 $active = count_active_players($conn, $room_id);
 $answered = count_answered_active($conn, $room_id, $question["QuestionID"]);
 
-if ($active > 0 && $answered >= $active) {
+if (CLOSE_WHEN_ALL_ANSWERED && $active > 0 && $answered >= $active) {
     $close = mysqli_prepare($conn, "UPDATE rooms SET QuestionState = 'closed'
                                     WHERE RoomID = ? AND CurrentPosition = ? AND QuestionState = 'open'");
     mysqli_stmt_bind_param($close, "ii", $room_id, $room["CurrentPosition"]);

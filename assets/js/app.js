@@ -150,6 +150,15 @@ function makeBoardRow(rank, name, points, gain, isMe) {
     return row;
 }
 
+// The "+N" shown next to a player: the points from the last question ("gain"),
+// or from the whole section ("sectionPoints") on older screens.
+function boardGain(entry) {
+    if (entry.gain !== undefined) {
+        return entry.gain;
+    }
+    return entry.sectionPoints || 0;
+}
+
 function drawBoard(container, rows, myName, standing) {
     container.innerHTML = "";
     var foundMe = false;
@@ -157,7 +166,7 @@ function drawBoard(container, rows, myName, standing) {
     for (var i = 0; i < rows.length; i++) {
         var isMe = (myName !== "" && rows[i].name === myName);
         if (isMe) { foundMe = true; }
-        container.appendChild(makeBoardRow(rows[i].rank, rows[i].name, rows[i].points, rows[i].sectionPoints, isMe));
+        container.appendChild(makeBoardRow(rows[i].rank, rows[i].name, rows[i].points, boardGain(rows[i]), isMe));
     }
 
     // A player outside the top rows still sees their own position
@@ -166,7 +175,7 @@ function drawBoard(container, rows, myName, standing) {
         gap.className = "board-gap";
         gap.textContent = "\u22EE";
         container.appendChild(gap);
-        container.appendChild(makeBoardRow(standing.rank, myName, standing.points, standing.sectionPoints, true));
+        container.appendChild(makeBoardRow(standing.rank, myName, standing.points, boardGain(standing), true));
     }
 }
 

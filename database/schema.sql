@@ -29,7 +29,7 @@ PasswordHash Varchar(255) NOT NULL
 --             finished (ended early) or closed
 -- ExpiresAt = the code stops working at this time (15 minutes after it is made)
 -- CurrentPosition, QuestionState, QuestionOpenedAt = where the game is up to (Phase 7)
---   QuestionState is ready, open, closed or leaderboard (the section leaderboard is showing)
+--   QuestionState is ready, open (the timed question), closed (time is up) or revealed (the host showed the answer)
 -- RevealStep = how far the winners' reveal has got (Phase 9)
 CREATE TABLE rooms
 (
@@ -42,7 +42,7 @@ ExpiresAt Datetime NOT NULL,
 StartedAt Datetime,
 CurrentPosition Integer NOT NULL DEFAULT 0,
 QuestionState Varchar(20) NOT NULL DEFAULT 'ready',
-QuestionOpenedAt Datetime,
+QuestionOpenedAt Datetime(3),
 RevealStep Integer NOT NULL DEFAULT 0,
 FOREIGN KEY (AdminID) REFERENCES admins(AdminID)
 );
@@ -85,7 +85,7 @@ NeedsReview Integer NOT NULL DEFAULT 0
 -- Options       = for "choice" questions, ONE OPTION PER LINE (true/false is just two options)
 -- CorrectAnswer = for "choice" the NUMBER of the right option (1 = the first line);
 --                 for "text" the right text. May be left empty if there is no fixed answer.
--- Points        = what the question is worth (used by the scoring in Phase 8)
+-- Points        = the MOST the question can give (for an instant answer); TimeLimit = seconds allowed (Phase 11)
 CREATE TABLE questions
 (
 QuestionID Integer AUTO_INCREMENT PRIMARY KEY,
@@ -95,7 +95,8 @@ QuestionType Varchar(20) NOT NULL,
 QuestionText Varchar(500) NOT NULL,
 Options Text,
 CorrectAnswer Varchar(255),
-Points Integer NOT NULL DEFAULT 100,
+Points Integer NOT NULL DEFAULT 1000,
+TimeLimit Integer NOT NULL DEFAULT 20,
 StatedNumber Integer NULL,
 ActualNumber Integer NULL,
 AllowEqual Integer NOT NULL DEFAULT 0,
@@ -113,7 +114,7 @@ RoomID Integer NOT NULL,
 PlayerID Integer NOT NULL,
 QuestionID Integer NOT NULL,
 AnswerText Varchar(255) NOT NULL,
-AnsweredAt Datetime NOT NULL,
+AnsweredAt Datetime(3) NOT NULL,
 IsCorrect Integer NOT NULL DEFAULT 0,
 PointsAwarded Integer NOT NULL DEFAULT 0,
 ReviewStatus Varchar(10) NOT NULL DEFAULT 'auto',

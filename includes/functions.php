@@ -9,6 +9,9 @@
    with return.
 */
 
+// The timing rules (Phase 11): LEAD_IN_SECONDS and so on
+include_once __DIR__ . "/gamerules.php";
+
 
 /*
    make_room_code($conn)
@@ -219,17 +222,49 @@ function normalise_text($text) {
 
 
 /*
-   score_answer($question, $answer)
+   speed_points($max_points, $time_limit, $elapsed_ms)
 
-   THE SCORING RULE (placeholder). Gives back an array with three values:
+   THE SPEED RULE. The sooner a correct answer comes, the more points it earns.
+     $max_points = the most the question can give (for example 1000)
+     $time_limit = the seconds players have (for example 20)
+     $elapsed_ms = how many thousandths of a second passed since the question started
+
+   Whole seconds are counted. In the 1st second the player gets all the points.
+   Each second that passes takes away (max_points / time_limit) points.
+   With 1000 points and 20 seconds: 1st second 1000, 2nd 950, 3rd 900 ... 20th second 50.
+*/
+function speed_points($max_points, $time_limit, $elapsed_ms) {
+
+    if ($time_limit < 1) {
+        $time_limit = 1;
+    }
+    if ($elapsed_ms < 0) {
+        $elapsed_ms = 0;
+    }
+
+    // floor() drops the decimals: 3.7 seconds counts as "the 4th second" (3 seconds used up)
+    $seconds_used = (int)floor($elapsed_ms / 1000);
+
+    // Never go below the last second's points (an answer in the grace time counts as the last second)
+    if ($seconds_used > $time_limit - 1) {
+        $seconds_used = $time_limit - 1;
+    }
+
+    return (int)round($max_points * ($time_limit - $seconds_used) / $time_limit);
+}
+
+
+/*
+   score_answer($question, $answer, $elapsed_ms)
+
+   THE SCORING RULE. Gives back an array with three values:
      scorable = false if the question has no fixed correct answer (it earns nothing automatically)
      correct  = true if the answer is right
-     points   = the points earned (the question's Points if right, otherwise 0)
-
-   Not used yet, because the rules are not decided: speed bonuses and partial credit.
-   (answers.AnsweredAt and rooms.QuestionOpenedAt already record the times needed for a speed rule.)
+     points   = the points earned: 0 if wrong, otherwise the speed points
+   $elapsed_ms is how long the player took. If it is left out (null), a right answer
+   earns the full Points of the question.
 */
-function score_answer($question, $answer) {
+function score_answer($question, $answer, $elapsed_ms = null) {
 
     $correct_answer = trim((string)$question["CorrectAnswer"]);
 
@@ -246,7 +281,6 @@ function score_answer($question, $answer) {
 
     } else {
         // Typed answers: "cake|birthday cake" means either one is right.
-        // explode() cuts the text into a list at every | sign.
         foreach (explode("|", $correct_answer) as $possible) {
             if (normalise_text($possible) === normalise_text($answer)) {
                 $is_correct = true;
@@ -256,10 +290,57 @@ function score_answer($question, $answer) {
 
     $points = 0;
     if ($is_correct) {
-        $points = (int)$question["Points"];
+        if ($elapsed_ms === null || !isset($question["TimeLimit"])) {
+            $points = (int)$question["Points"];
+        } else {
+            $points = speed_points((int)$question["Points"], (int)$question["TimeLimit"], $elapsed_ms);
+        }
     }
 
     return array("scorable" => true, "correct" => $is_correct, "points" => $points);
+}
+
+
+/*
+   question_clock($conn, $room_id)
+
+   Reads the clock of the question that is showing. The DATABASE's clock is used (never the
+   player's phone), so everyone is measured the same way. Gives back:
+     elapsedMs = thousandths of a second since the question started (negative during the countdown)
+     timeLimit = seconds allowed
+   or null if no question is showing.
+*/
+function question_clock($conn, $room_id) {
+    $stmt = mysqli_prepare($conn, "SELECT TIMESTAMPDIFF(MICROSECOND, rooms.QuestionOpenedAt, NOW(3)) AS Micro, questions.TimeLimit
+                                   FROM rooms
+                                   JOIN questions ON questions.Position = rooms.CurrentPosition
+                                   WHERE rooms.RoomID = ? AND rooms.QuestionOpenedAt IS NOT NULL");
+    mysqli_stmt_bind_param($stmt, "i", $room_id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$row) {
+        return null;
+    }
+    return array("elapsedMs" => (int)floor($row["Micro"] / 1000), "timeLimit" => (int)$row["TimeLimit"]);
+}
+
+
+/*
+   close_if_time_up($conn, $room_id)
+
+   If the question is open and its time (plus the short grace time) has run out, close it.
+   Called every time somebody asks for the game state, so no timer is needed on the server.
+   "AND QuestionState = 'open'" means it only ever closes a question that is open.
+*/
+function close_if_time_up($conn, $room_id) {
+    $stmt = mysqli_prepare($conn, "UPDATE rooms
+                                   JOIN questions ON questions.Position = rooms.CurrentPosition
+                                   SET rooms.QuestionState = 'closed'
+                                   WHERE rooms.RoomID = ? AND rooms.QuestionState = 'open'
+                                   AND TIMESTAMPDIFF(MICROSECOND, rooms.QuestionOpenedAt, NOW(3)) >= (questions.TimeLimit + ?) * 1000000");
+    $grace = ANSWER_GRACE_SECONDS;
+    mysqli_stmt_bind_param($stmt, "ii", $room_id, $grace);
+    mysqli_stmt_execute($stmt);
 }
 
 
@@ -268,11 +349,12 @@ function score_answer($question, $answer) {
 
    Every player in the room with their total points, best first.
    $section_id = the section whose points should be shown as "+N this section" (0 for none).
+   $question_id = the question whose points should be shown as "+N" (the "gain"), 0 for none.
 
    THE TIE RULE (placeholder): players with the same score share the same position,
    and the next position is skipped (1, 2, 2, 4). Tied players are listed A to Z.
 */
-function get_leaderboard($conn, $room_id, $section_id) {
+function get_leaderboard($conn, $room_id, $section_id, $question_id = 0) {
 
     // Total points for each player. LEFT JOIN keeps players who have no answers yet (0 points).
     $stmt = mysqli_prepare($conn, "SELECT players.PlayerID, players.DisplayName, COALESCE(SUM(answers.PointsAwarded), 0) AS Points
@@ -301,6 +383,18 @@ function get_leaderboard($conn, $room_id, $section_id) {
         }
     }
 
+    // Points earned on just ONE question (shown as "+N" next to each name)
+    $question_points = array();
+    if ($question_id > 0) {
+        $q_stmt = mysqli_prepare($conn, "SELECT PlayerID, PointsAwarded FROM answers WHERE RoomID = ? AND QuestionID = ?");
+        mysqli_stmt_bind_param($q_stmt, "ii", $room_id, $question_id);
+        mysqli_stmt_execute($q_stmt);
+        $q_result = mysqli_stmt_get_result($q_stmt);
+        while ($q_row = mysqli_fetch_assoc($q_result)) {
+            $question_points[$q_row["PlayerID"]] = (int)$q_row["PointsAwarded"];
+        }
+    }
+
     // Work out each player's position
     $board = array();
     $place = 0;          // 1, 2, 3 ... counting every player
@@ -321,7 +415,8 @@ function get_leaderboard($conn, $room_id, $section_id) {
             "name" => $row["DisplayName"],
             "points" => $points,
             "rank" => $rank,
-            "sectionPoints" => isset($section_points[$row["PlayerID"]]) ? $section_points[$row["PlayerID"]] : 0
+            "sectionPoints" => isset($section_points[$row["PlayerID"]]) ? $section_points[$row["PlayerID"]] : 0,
+            "gain" => isset($question_points[$row["PlayerID"]]) ? $question_points[$row["PlayerID"]] : 0
         );
     }
 
@@ -332,16 +427,17 @@ function get_leaderboard($conn, $room_id, $section_id) {
 /*
    board_for_screen($board)
 
-   Prepares a leaderboard to send to a screen: the top 10, without the internal ids.
+   Prepares a leaderboard to send to a screen: the top $limit players (10 if not said), without the internal ids.
 */
-function board_for_screen($board) {
+function board_for_screen($board, $limit = 10) {
     $top = array();
-    foreach (array_slice($board, 0, 10) as $entry) {
+    foreach (array_slice($board, 0, $limit) as $entry) {
         $top[] = array(
             "rank" => $entry["rank"],
             "name" => $entry["name"],
             "points" => $entry["points"],
-            "sectionPoints" => $entry["sectionPoints"]
+            "sectionPoints" => $entry["sectionPoints"],
+            "gain" => $entry["gain"]
         );
     }
     return $top;

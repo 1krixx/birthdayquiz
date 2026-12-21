@@ -560,6 +560,40 @@ body.screen-host .double-rule::after { background: #321417; color: var(--gold-li
   html::before { display: none; }
 }
 
+/* =====================================================================
+   PHASE 11: THE QUESTION CLOCK (big number + a bar that empties)
+   ===================================================================== */
+.clock-wrap { margin: 0 auto 14px; max-width: 420px; }
+.clock-number {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  font-size: 3.4rem;
+  line-height: 1.1;
+  min-height: 3.7rem;
+  color: var(--evergreen);
+}
+.clock-leadin { color: var(--gold-deep); font-size: 4.6rem; }
+.clock-low { color: var(--berry); }
+.clock-track {
+  height: 12px;
+  border-radius: 8px;
+  background: rgba(143, 106, 28, 0.18);
+  border: 1px solid rgba(143, 106, 28, 0.35);
+  overflow: hidden;
+}
+.clock-bar {
+  height: 100%;
+  width: 100%;
+  background: var(--gold-shine);
+  transition: width 0.25s linear;
+}
+.correct-answer { color: var(--evergreen); }
+.correct-option { color: var(--evergreen); }
+body.screen-host .clock-number { color: var(--evergreen); }
+body.screen-host .clock-low { color: var(--berry); }
+body.screen-host .clock-leadin { color: var(--gold-deep); }
+
+
 @media print {
   html::before, body::before, body::after { display: none !important; }
   body { background: #fff !important; color: #000 !important; }

@@ -60,6 +60,12 @@ include "includes/header.php";
     <!-- data-api tells play.js which page to ask for the live information -->
     <div id="play" class="party-card text-center" data-api="api/game_state.php">
 
+      <!-- THE CLOCK: a big number and a bar that empties (play.js fills it in) -->
+      <div id="play-clock" class="clock-wrap d-none">
+        <div id="play-clock-number" class="clock-number"></div>
+        <div class="clock-track"><div id="play-clock-bar" class="clock-bar"></div></div>
+      </div>
+
       <!-- The question -->
       <h2 id="play-question" class="h3 question-text"></h2>
 
@@ -69,6 +75,7 @@ include "includes/header.php";
       <!-- Waiting messages -->
       <p id="play-message" class="fs-5 mb-1">The first question is coming up...</p>
       <p id="play-result" class="fs-3 fw-bold mb-1"></p>
+      <p id="play-correct" class="fs-5 fw-bold mb-1 correct-answer"></p>
       <p id="play-yours" class="your-answer mb-1"></p>
       <div id="play-dots" class="waiting-dots" aria-hidden="true"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
 
