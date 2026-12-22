@@ -65,6 +65,12 @@ include "includes/header.php";
       <a href="written.php" class="btn btn-outline-light">&#9997;&#65039; Wishes and Guest Book</a>
     </p>
 
+    <!-- Always available, so a player is never stuck on this page (for example if the host leaves the winners' reveal unfinished) -->
+    <form action="leave.php" method="post" class="text-center mt-2" onsubmit="return confirm('Leave this game and go back to the join page?');">
+      <input type="hidden" name="ended" value="1">
+      <button type="submit" class="btn btn-link btn-sm text-muted">Leave this game</button>
+    </form>
+
 <?php
 include "includes/footer.php";
 ?>
