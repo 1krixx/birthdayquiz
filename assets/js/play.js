@@ -365,6 +365,11 @@ if (playBox) {
             window.location = "results.php";
             return;
         }
+        // Joined a running game and the host has not accepted yet (Phase 14)
+        if (data.status === "pending" || data.status === "declined") {
+            window.location = "waiting.php";
+            return;
+        }
         if (data.status === "closed") {
             window.location = "index.php?closed=1";
             return;

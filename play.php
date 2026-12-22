@@ -23,6 +23,12 @@ if ($player["Status"] == "lobby") {
     exit;
 }
 
+// A player who joined a running game and is still waiting for the host's answer (Phase 14)
+if ($player["Status"] == "pending" || $player["Status"] == "declined") {
+    header("Location: waiting.php");
+    exit;
+}
+
 // The winners' reveal has started
 if ($player["Status"] == "results") {
     header("Location: results.php");

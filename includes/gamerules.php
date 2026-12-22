@@ -31,3 +31,17 @@ define("CLOSE_WHEN_ALL_ANSWERED", true);
 // true  = players are told the right answer when the host reveals it
 // false = players only see whether they were right or wrong
 define("SHOW_CORRECT_TO_PLAYERS", true);
+
+
+// ---------------------------------------------------------------------
+// PHASE 14: HOW LONG A ROOM CODE LASTS, AND LATE JOINERS
+// ---------------------------------------------------------------------
+// The host chooses how long a room code works (the slider on the dashboard and the room page).
+// These are minutes. A code that has expired cannot be used to join, even by a late joiner.
+define("CODE_MINUTES_MIN", 15);        // shortest time allowed: 15 minutes
+define("CODE_MINUTES_MAX", 300);       // longest time allowed: 5 hours
+define("CODE_MINUTES_DEFAULT", 15);    // what the slider starts on
+
+// Somebody who joins AFTER the game has started must be accepted by the host first.
+// So that nobody can flood the host with requests, no more than this many can be waiting at once.
+define("MAX_PENDING_JOINS", 10);

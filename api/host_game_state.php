@@ -34,7 +34,9 @@ if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
 close_if_time_up($conn, $room_id);
 
 // Read the room again (it may have just changed)
-$stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState, SkippedFrom FROM rooms WHERE RoomID = ?");
+$stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState, SkippedFrom, RoomCode,
+                                      TIMESTAMPDIFF(SECOND, NOW(), ExpiresAt) AS CodeSecondsLeft
+                               FROM rooms WHERE RoomID = ?");
 mysqli_stmt_bind_param($stmt, "i", $room_id);
 mysqli_stmt_execute($stmt);
 $room = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -58,8 +60,26 @@ $data = array(
     "counts" => null,
     "activeCount" => count_active_players($conn, $room_id),
     "answeredCount" => 0,
-    "waitingOn" => array()
+    "waitingOn" => array(),
+    "roomCode" => $room["RoomCode"],                          // Phase 14: shown on the game screen
+    "codeSecondsLeft" => max(0, (int)$room["CodeSecondsLeft"]),   // how long new players can still join
+    "pending" => array()                                      // Phase 14: people asking to join (see below)
 );
+
+// PHASE 14: PEOPLE WAITING FOR THE HOST'S ANSWER (they joined while the game was running).
+// Only people still on their waiting page (seen in the last 30 seconds) are listed.
+if ($room["Status"] == "playing") {
+    $p_stmt = mysqli_prepare($conn, "SELECT PlayerID, DisplayName FROM players
+                                     WHERE RoomID = ? AND JoinStatus = 'pending'
+                                     AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)
+                                     ORDER BY JoinedAt, PlayerID");
+    mysqli_stmt_bind_param($p_stmt, "i", $room_id);
+    mysqli_stmt_execute($p_stmt);
+    $p_result = mysqli_stmt_get_result($p_stmt);
+    while ($p_row = mysqli_fetch_assoc($p_result)) {
+        $data["pending"][] = array("id" => (int)$p_row["PlayerID"], "name" => $p_row["DisplayName"]);
+    }
+}
 
 // Is there a question after the current one?
 $next_stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM questions WHERE Position > ?");
@@ -149,7 +169,7 @@ if ($position > 0) {
 
         // WHO HAS NOT ANSWERED YET? Connected players with no answer to this question.
         $w_stmt = mysqli_prepare($conn, "SELECT DisplayName FROM players
-                                         WHERE RoomID = ? AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)
+                                         WHERE RoomID = ? AND JoinStatus = 'approved' AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)
                                          AND NOT EXISTS (SELECT 1 FROM answers
                                                          WHERE answers.PlayerID = players.PlayerID AND answers.QuestionID = ?)
                                          ORDER BY JoinedAt, PlayerID");

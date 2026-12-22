@@ -72,6 +72,29 @@ function text_length($text) {
 
 
 /*
+   code_minutes_from_post()   (Phase 14)
+
+   The host chooses how long a room code lasts with a slider named "minutes".
+   This reads that number from the form and keeps it between the shortest and longest time
+   allowed (see gamerules.php). If the number is missing or is not a number, the default is used.
+   Never trust the browser: somebody could send any number, so we check it here on the server.
+*/
+function code_minutes_from_post() {
+    $minutes = CODE_MINUTES_DEFAULT;
+    if (isset($_POST["minutes"]) && is_string($_POST["minutes"]) && ctype_digit($_POST["minutes"])) {
+        $minutes = (int)$_POST["minutes"];
+    }
+    if ($minutes < CODE_MINUTES_MIN) {
+        $minutes = CODE_MINUTES_MIN;
+    }
+    if ($minutes > CODE_MINUTES_MAX) {
+        $minutes = CODE_MINUTES_MAX;
+    }
+    return $minutes;
+}
+
+
+/*
    get_current_player($conn)
 
    Works out WHICH PLAYER is making this request, with no password and no account.
@@ -98,7 +121,7 @@ function get_current_player($conn) {
         return null;
     }
 
-    $stmt = mysqli_prepare($conn, "SELECT players.PlayerID, players.RoomID, players.DisplayName,
+    $stmt = mysqli_prepare($conn, "SELECT players.PlayerID, players.RoomID, players.DisplayName, players.JoinStatus,
                                           rooms.RoomCode, rooms.Status
                                    FROM players
                                    JOIN rooms ON players.RoomID = rooms.RoomID
@@ -107,7 +130,23 @@ function get_current_player($conn) {
     mysqli_stmt_execute($stmt);
     $result = mysqli_stmt_get_result($stmt);
 
-    return mysqli_fetch_assoc($result);      // the row, or null if the token is not in the database
+    $row = mysqli_fetch_assoc($result);      // the row, or null if the token is not in the database
+
+    // PHASE 14: A player who joined a game that was already running must be accepted by the host.
+    // Until then (JoinStatus is "pending"), or after the host said no ("declined"), we change the
+    // Status we hand back to the pages. Every page already knows what to do with a Status, so the
+    // waiting player is never let into the game by accident:
+    //   room is playing + player pending/declined -> Status becomes "pending" / "declined"
+    //   room is not playing any more              -> Status becomes "closed" (the request is moot)
+    if ($row && $row["JoinStatus"] != "approved") {
+        if ($row["Status"] == "playing") {
+            $row["Status"] = $row["JoinStatus"];
+        } else {
+            $row["Status"] = "closed";
+        }
+    }
+
+    return $row;
 }
 
 
@@ -170,7 +209,7 @@ function split_options($text) {
 */
 function count_active_players($conn, $room_id) {
     $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM players
-                                   WHERE RoomID = ? AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
+                                   WHERE RoomID = ? AND JoinStatus = 'approved' AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
     mysqli_stmt_bind_param($stmt, "i", $room_id);
     mysqli_stmt_execute($stmt);
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -187,7 +226,7 @@ function count_answered_active($conn, $room_id, $question_id) {
     $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total
                                    FROM players
                                    JOIN answers ON answers.PlayerID = players.PlayerID AND answers.QuestionID = ?
-                                   WHERE players.RoomID = ? AND players.LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
+                                   WHERE players.RoomID = ? AND players.JoinStatus = 'approved' AND players.LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
     mysqli_stmt_bind_param($stmt, "ii", $question_id, $room_id);
     mysqli_stmt_execute($stmt);
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -360,7 +399,7 @@ function get_leaderboard($conn, $room_id, $section_id, $question_id = 0) {
     $stmt = mysqli_prepare($conn, "SELECT players.PlayerID, players.DisplayName, COALESCE(SUM(answers.PointsAwarded), 0) AS Points
                                    FROM players
                                    LEFT JOIN answers ON answers.PlayerID = players.PlayerID
-                                   WHERE players.RoomID = ?
+                                   WHERE players.RoomID = ? AND players.JoinStatus = 'approved'
                                    GROUP BY players.PlayerID, players.DisplayName
                                    ORDER BY Points DESC, players.DisplayName ASC");
     mysqli_stmt_bind_param($stmt, "i", $room_id);

@@ -246,7 +246,7 @@ include "../includes/header.php";
         $a_stmt = mysqli_prepare($conn, "SELECT players.DisplayName, answers.AnswerID, answers.AnswerText, answers.ReviewStatus
                                          FROM players
                                          LEFT JOIN answers ON answers.PlayerID = players.PlayerID AND answers.QuestionID = ?
-                                         WHERE players.RoomID = ?
+                                         WHERE players.RoomID = ? AND players.JoinStatus = 'approved'
                                          ORDER BY players.DisplayName");
         mysqli_stmt_bind_param($a_stmt, "ii", $q["QuestionID"], $room_id);
         mysqli_stmt_execute($a_stmt);

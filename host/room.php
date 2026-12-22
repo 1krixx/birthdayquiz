@@ -27,23 +27,39 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
 
     $room_id = (int)$_POST["room_id"];
 
-    // GET A NEW CODE (this also gives the room 15 fresh minutes)
+    // GET A NEW CODE (this also gives the room fresh time: the minutes chosen on the slider)
     if ($_POST["action"] == "newcode") {
 
+        $minutes = code_minutes_from_post();
         $new_code = make_room_code($conn);
 
         if ($new_code != "") {
             // "AND AdminID = ?" means a host can only change THEIR OWN rooms.
             // "AND Status = 'lobby'" means the code can only change before the game starts.
             $update = mysqli_prepare($conn, "UPDATE rooms
-                                             SET RoomCode = ?, ExpiresAt = DATE_ADD(NOW(), INTERVAL 15 MINUTE)
+                                             SET RoomCode = ?, ExpiresAt = DATE_ADD(NOW(), INTERVAL ? MINUTE)
                                              WHERE RoomID = ? AND AdminID = ? AND Status = 'lobby'");
-            mysqli_stmt_bind_param($update, "sii", $new_code, $room_id, $admin_id);
+            mysqli_stmt_bind_param($update, "siii", $new_code, $minutes, $room_id, $admin_id);
             mysqli_stmt_execute($update);
         }
 
         // Reload the page so a refresh does not repeat the action
-        header("Location: room.php?id=" . $room_id . "&newcode=1");
+        header("Location: room.php?id=" . $room_id . "&newcode=" . $minutes);
+        exit;
+    }
+
+    // CHANGE THE TIME (Phase 14): the SAME code, but it now lasts the chosen minutes from this moment.
+    // Useful when the code is printed on a poster and must not change.
+    if ($_POST["action"] == "settime") {
+
+        $minutes = code_minutes_from_post();
+
+        $update = mysqli_prepare($conn, "UPDATE rooms SET ExpiresAt = DATE_ADD(NOW(), INTERVAL ? MINUTE)
+                                         WHERE RoomID = ? AND AdminID = ? AND Status = 'lobby'");
+        mysqli_stmt_bind_param($update, "iii", $minutes, $room_id, $admin_id);
+        mysqli_stmt_execute($update);
+
+        header("Location: room.php?id=" . $room_id . "&settime=" . $minutes);
         exit;
     }
 
@@ -116,6 +132,15 @@ $join_address = $scheme . "://" . $_SERVER["HTTP_HOST"] . $app_folder . "/";
 // so a player who scans it only has to type a name.
 $join_link = $join_address . "?code=" . $room["RoomCode"];
 
+// Phase 14: the time slider starts at what is left on the code now (to the nearest 15 minutes),
+// so the host can see the current setting. An expired code starts at the default.
+$slider_minutes = CODE_MINUTES_DEFAULT;
+if ($seconds_left > 0) {
+    $slider_minutes = (int)(round($seconds_left / 60 / 15) * 15);
+    if ($slider_minutes < CODE_MINUTES_MIN) { $slider_minutes = CODE_MINUTES_MIN; }
+    if ($slider_minutes > CODE_MINUTES_MAX) { $slider_minutes = CODE_MINUTES_MAX; }
+}
+
 $page_title = "Room " . $room["RoomCode"];
 $page_script = "assets/js/hostroom.js";    // footer.php will load this extra script
 $screen = "host";
@@ -136,8 +161,21 @@ include "../includes/header.php";
       <div class="alert alert-warning text-center">There are no games to play. <a href="gameorder.php">Check the order of the games</a>.</div>
     <?php } ?>
 
+    <?php
+    // Turn a number of minutes into words, for example 150 -> "2 hours 30 minutes"
+    function minutes_in_words($m) {
+        $m = (int)$m;
+        if ($m < 60) { return $m . " minutes"; }
+        $text = floor($m / 60) . ((floor($m / 60) == 1) ? " hour" : " hours");
+        if ($m % 60 > 0) { $text = $text . " " . ($m % 60) . " minutes"; }
+        return $text;
+    }
+    ?>
     <?php if (isset($_GET["newcode"])) { ?>
-      <div class="alert alert-success text-center">A new code was made. It lasts 15 minutes.</div>
+      <div class="alert alert-success text-center">A new code was made. It lasts <?php echo minutes_in_words($_GET["newcode"]); ?>.</div>
+    <?php } ?>
+    <?php if (isset($_GET["settime"])) { ?>
+      <div class="alert alert-success text-center">Done. The same code now lasts <?php echo minutes_in_words($_GET["settime"]); ?> from now.</div>
     <?php } ?>
 
     <?php if (!$is_lobby) { ?>
@@ -178,13 +216,22 @@ include "../includes/header.php";
         This code has expired, so new players cannot join. Get a new code to open the room again.
       </div>
 
-      <div class="d-flex flex-wrap justify-content-center gap-3 my-4">
+      <!-- PHASE 14: how long the code lasts. The slider goes from 15 minutes to 5 hours.
+           "Change time" keeps the same code (good for a printed poster). "Get a new code" also makes a new code. -->
+      <form action="room.php" method="post" class="code-time-form mx-auto my-4">
+        <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
+        <label for="minutes" class="form-label">The code lasts: <strong id="minutes-label"></strong></label>
+        <input type="range" class="form-range minutes-slider" id="minutes" name="minutes" data-label="minutes-label"
+               min="<?php echo CODE_MINUTES_MIN; ?>" max="<?php echo CODE_MINUTES_MAX; ?>" step="15"
+               value="<?php echo $slider_minutes; ?>">
+        <div class="d-flex justify-content-between small"><span>15 min</span><span>5 hours</span></div>
+        <div class="d-flex flex-wrap justify-content-center gap-3 mt-3">
+          <button type="submit" name="action" value="settime" class="btn btn-outline-warning btn-lg">Change time (same code)</button>
+          <button type="submit" name="action" value="newcode" class="btn btn-warning btn-lg">Get a new code</button>
+        </div>
+      </form>
 
-        <form action="room.php" method="post">
-          <input type="hidden" name="action" value="newcode">
-          <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
-          <button type="submit" class="btn btn-warning btn-lg">Get a new code</button>
-        </form>
+      <div class="d-flex flex-wrap justify-content-center gap-3 my-4">
 
         <form action="room.php" method="post" onsubmit="return confirm('Close this room? The code will stop working.');">
           <input type="hidden" name="action" value="closeroom">

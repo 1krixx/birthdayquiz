@@ -5,6 +5,8 @@
    A player types the room code and a nickname. There are no accounts.
    (Phase 13: the host's QR code opens this page as  index.php?code=ABC123,  so the room code
     is already filled in and the player only has to type a name.)
+   (Phase 14: a player may also join a game that is ALREADY RUNNING. They are saved as "pending"
+    and wait on waiting.php until the host accepts or declines them.)
    If everything checks out, the server saves the player, gives their browser a secret
    token (in a cookie), and sends them to the waiting lobby.
 */
@@ -27,6 +29,10 @@ if ($current) {
         header("Location: play.php");
         exit;
     }
+    if ($current["Status"] == "pending" || $current["Status"] == "declined") {
+        header("Location: waiting.php");      // still waiting for the host (Phase 14)
+        exit;
+    }
     if ($current["Status"] == "results") {
         header("Location: results.php");
         exit;
@@ -39,6 +45,7 @@ $error = "";
 $room_code = "";
 $display_name = "";
 $from_qr = false;      // becomes true when the player scanned a QR code that leads to a room that is open
+$joining_late = false; // becomes true when that room's game is already running (host must accept the player)
 
 // ---------------------------------------------------------------------
 // ARRIVED FROM THE QR CODE?
@@ -68,14 +75,17 @@ if ($_SERVER["REQUEST_METHOD"] == "GET" && isset($_GET["code"]) && is_string($_G
             sleep(1);       // slows down anybody trying many codes
             $error = "We could not find that room. Check the code and try again.";
 
-        } elseif ($scanned_room["Status"] != "lobby") {
-            $error = "This game has already started, or the room is closed.";
+        } elseif ($scanned_room["Status"] != "lobby" && $scanned_room["Status"] != "playing") {
+            $error = "This game is over, or the room is closed.";
 
         } elseif (!$scanned_room["NotExpired"]) {
             $error = "That code has expired. Ask the host for a new one.";
 
         } else {
             $from_qr = true;    // all good: the page will say "type your name"
+            if ($scanned_room["Status"] == "playing") {
+                $joining_late = true;    // the game is running: the host will have to accept this player
+            }
         }
     }
 }
@@ -123,8 +133,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             sleep(1);
             $error = "We could not find that room. Check the code and try again.";
 
-        } elseif ($room["Status"] != "lobby") {
-            $error = "This game has already started, or the room is closed.";
+        } elseif ($room["Status"] != "lobby" && $room["Status"] != "playing") {
+            $error = "This game is over, or the room is closed.";
 
         } elseif (!$room["NotExpired"]) {
             $error = "That code has expired. Ask the host for a new one.";
@@ -137,8 +147,30 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             mysqli_stmt_execute($taken);
             mysqli_stmt_store_result($taken);
 
+            // PHASE 14: if the game is already running, this player must be accepted by the host.
+            // They are saved as "pending". To stop anybody flooding the host with requests, only a few
+            // people can be waiting at the same time (people who closed their page do not count).
+            $join_status = "approved";
+            $too_many_waiting = false;
+            if ($room["Status"] == "playing") {
+                $join_status = "pending";
+
+                $waiting = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM players
+                                                  WHERE RoomID = ? AND JoinStatus = 'pending'
+                                                  AND LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)");
+                mysqli_stmt_bind_param($waiting, "i", $room["RoomID"]);
+                mysqli_stmt_execute($waiting);
+                $waiting_row = mysqli_fetch_assoc(mysqli_stmt_get_result($waiting));
+                if ((int)$waiting_row["total"] >= MAX_PENDING_JOINS) {
+                    $too_many_waiting = true;
+                }
+            }
+
             if (mysqli_stmt_num_rows($taken) > 0) {
                 $error = "That name is already taken in this room. Please choose another.";
+
+            } elseif ($too_many_waiting) {
+                $error = "Too many people are waiting to join right now. Please try again in a minute.";
 
             } else {
 
@@ -150,9 +182,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 // (for example, someone else took this name a split second ago), PHP jumps
                 // to "catch" instead of crashing.
                 try {
-                    $insert = mysqli_prepare($conn, "INSERT INTO players (RoomID, DisplayName, PlayerToken, JoinedAt, LastSeen)
-                                                     VALUES (?, ?, ?, NOW(), NOW())");
-                    mysqli_stmt_bind_param($insert, "iss", $room["RoomID"], $display_name, $token);
+                    $insert = mysqli_prepare($conn, "INSERT INTO players (RoomID, DisplayName, PlayerToken, JoinStatus, JoinedAt, LastSeen)
+                                                     VALUES (?, ?, ?, ?, NOW(), NOW())");
+                    mysqli_stmt_bind_param($insert, "isss", $room["RoomID"], $display_name, $token, $join_status);
                     mysqli_stmt_execute($insert);
 
                     // Give the browser its secret token as a cookie.
@@ -165,7 +197,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                         "samesite" => "Lax"
                     ));
 
-                    header("Location: lobby.php");
+                    // A late joiner waits for the host's answer. Everybody else goes to the lobby.
+                    if ($join_status == "pending") {
+                        header("Location: waiting.php");
+                    } else {
+                        header("Location: lobby.php");
+                    }
                     exit;
 
                 } catch (mysqli_sql_exception $e) {
@@ -184,7 +221,9 @@ include "includes/header.php";
 
     <div class="text-center text-white mb-4">
       <h1>Who Knows the Birthday Person Best?</h1>
-      <?php if ($from_qr) { ?>
+      <?php if ($from_qr && $joining_late) { ?>
+        <p class="lead">The game has already started. Type your name and the host will let you in.</p>
+      <?php } elseif ($from_qr) { ?>
         <p class="lead">You scanned the QR code. Type your name to join the room.</p>
       <?php } else { ?>
         <p class="lead">Enter the room code from the host to join the game.</p>
@@ -205,8 +244,15 @@ include "includes/header.php";
         <div class="alert alert-info">The host closed the room. Ask them for a new code to play again.</div>
       <?php } ?>
 
-      <?php if ($from_qr) { ?>
+      <?php if ($from_qr && $joining_late) { ?>
+        <div class="alert alert-warning">Room <strong><?php echo htmlspecialchars($room_code); ?></strong> is already playing.
+          After you type your name, the host has to accept you. You will join at the question the game is on.</div>
+      <?php } elseif ($from_qr) { ?>
         <div class="alert alert-success">Room <strong><?php echo htmlspecialchars($room_code); ?></strong> is ready. Just type your name below.</div>
+      <?php } ?>
+
+      <?php if (isset($_GET["declined"])) { ?>
+        <div class="alert alert-info">The host did not accept your request to join this game.</div>
       <?php } ?>
 
       <?php if ($error != "") { ?>

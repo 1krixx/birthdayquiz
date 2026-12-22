@@ -19,6 +19,10 @@ if ($player["Status"] == "lobby") {
     header("Location: lobby.php");
     exit;
 }
+if ($player["Status"] == "pending" || $player["Status"] == "declined") {
+    header("Location: waiting.php");
+    exit;
+}
 if ($player["Status"] == "playing") {
     header("Location: play.php");
     exit;

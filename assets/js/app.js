@@ -431,13 +431,54 @@ if (countdownElement) {
             return;
         }
 
-        var minutes = Math.floor(secondsLeft / 60);
+        var hours = Math.floor(secondsLeft / 3600);
+        var minutes = Math.floor((secondsLeft % 3600) / 60);
         var seconds = secondsLeft % 60;
 
-        // ("0" + 5).slice(-2) gives "05", so the clock always shows two digits
-        countdownElement.textContent = ("0" + minutes).slice(-2) + ":" + ("0" + seconds).slice(-2);
+        // ("0" + 5).slice(-2) gives "05", so the clock always shows two digits.
+        // A code that lasts an hour or more also shows the hours: 2:30:00
+        var text = ("0" + minutes).slice(-2) + ":" + ("0" + seconds).slice(-2);
+        if (hours > 0) {
+            text = hours + ":" + text;
+        }
+        countdownElement.textContent = text;
     }
 
     var timer = setInterval(showCountdown, 1000);
     showCountdown();
+}
+
+
+
+// =====================================================================
+// THE "HOW LONG SHOULD THE CODE LAST" SLIDERS (Phase 14)
+// A slider (class "minutes-slider") gives a number of minutes. This writes it in words next to
+// the slider: 15 -> "15 minutes", 150 -> "2 hours 30 minutes". The slider's data-label says
+// which element should show the words.
+// =====================================================================
+function minutesInWords(total) {
+    if (total < 60) {
+        return total + " minutes";
+    }
+    var hours = Math.floor(total / 60);
+    var rest = total % 60;
+    var text = hours + (hours === 1 ? " hour" : " hours");
+    if (rest > 0) {
+        text = text + " " + rest + " minutes";
+    }
+    return text;
+}
+
+var minuteSliders = document.querySelectorAll(".minutes-slider");
+for (var s = 0; s < minuteSliders.length; s++) {
+    (function (slider) {
+        var label = document.getElementById(slider.dataset.label);
+        function showMinutes() {
+            if (label) {
+                label.textContent = minutesInWords(parseInt(slider.value));
+            }
+        }
+        slider.addEventListener("input", showMinutes);
+        showMinutes();
+    })(minuteSliders[s]);
 }

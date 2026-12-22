@@ -12,6 +12,12 @@ include "includes/functions.php";
 // WHO IS THIS? Read the secret token from the cookie and look the player up.
 $player = get_current_player($conn);
 
+// Waiting for the host's answer after joining a running game (Phase 14)
+if ($player && ($player["Status"] == "pending" || $player["Status"] == "declined")) {
+    header("Location: waiting.php");
+    exit;
+}
+
 // The winners' reveal has started
 if ($player && $player["Status"] == "results") {
     header("Location: results.php");

@@ -75,12 +75,15 @@ FOREIGN KEY (AdminID) REFERENCES admins(AdminID)
 -- PlayerToken = a long random secret, saved in the player's browser, so the server can
 --               recognise the same player again (for example after a page refresh)
 -- UNIQUE (RoomID, DisplayName) = two players in the SAME room cannot have the same name
+-- JoinStatus: approved = a normal player. pending / declined = somebody who joined while the game was
+-- already running (Phase 14) and is waiting for the host to accept or decline them.
 CREATE TABLE players
 (
 PlayerID Integer AUTO_INCREMENT PRIMARY KEY,
 RoomID Integer NOT NULL,
 DisplayName Varchar(30) NOT NULL,
 PlayerToken Varchar(64) NOT NULL UNIQUE,
+JoinStatus Varchar(10) NOT NULL DEFAULT 'approved',
 Score Integer NOT NULL DEFAULT 0,
 JoinedAt Datetime NOT NULL,
 LastSeen Datetime NOT NULL,

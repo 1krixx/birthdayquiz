@@ -304,6 +304,34 @@ body.screen-host a.text-white { color: var(--gold-light) !important; }
 /* the code has expired: faded, so nobody scans it */
 .join-qr.qr-expired { opacity: 0.2; filter: grayscale(1); transition: opacity 0.3s ease; }
 
+/* ---------- THE CODE-TIME SLIDER (Phase 14) ---------- */
+.code-time-form { max-width: 460px; }
+.minutes-slider { accent-color: var(--gold); }
+/* Bootstrap draws its own blue knob on .form-range, so we colour it gold here */
+.minutes-slider::-webkit-slider-thumb { background-color: var(--gold); }
+.minutes-slider::-moz-range-thumb { background-color: var(--gold); }
+.minutes-slider:focus::-webkit-slider-thumb { box-shadow: 0 0 0 0.25rem rgba(201, 162, 74, 0.3); }
+
+/* ---------- THE LATE-JOINER POPUP ON THE HOST GAME SCREEN (Phase 14) ---------- */
+/* A card in the top right corner. It does not cover the game, so the host can keep going. */
+.late-join {
+  position: fixed;
+  top: 70px;
+  right: 16px;
+  z-index: 1060;
+  width: min(360px, calc(100vw - 32px));
+  background: #fffdf8;
+  color: #3a2a1a;
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  padding: 12px 14px;
+  text-align: left;
+}
+.late-title { font-family: "Cinzel", Georgia, serif; font-weight: 700; margin: 0 0 8px; }
+.late-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #ead9a8; }
+.late-name { flex: 1; font-weight: 700; overflow-wrap: anywhere; }
+
 footer { color: var(--gold-deep); font-style: italic; padding-bottom: 70px !important; }
 body.screen-host footer { color: var(--gold-light); }
 a:not(.btn):not(.btn-party) { color: var(--gold-deep); }

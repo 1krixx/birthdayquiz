@@ -8,6 +8,7 @@
 
 include "../includes/host_check.php";   // the bouncer: not signed in = sent away
 include "../includes/db.php";
+include_once "../includes/gamerules.php";    // the slider limits (CODE_MINUTES_MIN and so on)
 
 $admin_id = $_SESSION["admin_id"];
 $admin_name = $_SESSION["admin_name"];
@@ -57,6 +58,20 @@ include "../includes/header.php";
         <!-- No open room: show the Create button. It is a tiny form that sends the host to createroom.php. -->
         <p>Start a new game and share the room code with your guests.</p>
         <form action="createroom.php" method="post">
+
+          <!-- Phase 14: how long the room code works (15 minutes to 5 hours).
+               app.js turns the number into words ("2 h 30 min") in the label. -->
+          <div class="mb-4 text-start">
+            <label for="minutes" class="form-label fw-bold">How long should the room code last?
+              <span id="minutes-label" class="text-nowrap"></span></label>
+            <input type="range" class="form-range minutes-slider" id="minutes" name="minutes" data-label="minutes-label"
+                   min="<?php echo CODE_MINUTES_MIN; ?>" max="<?php echo CODE_MINUTES_MAX; ?>" step="15"
+                   value="<?php echo CODE_MINUTES_DEFAULT; ?>">
+            <div class="d-flex justify-content-between small text-muted"><span>15 min</span><span>5 hours</span></div>
+            <p class="small text-muted mt-2 mb-0">Players can join, and (once the game has started) ask to join, until the code expires.
+              Pick longer than the whole game if you want late joiners.</p>
+          </div>
+
           <button type="submit" class="btn-party">Create a room</button>
         </form>
 

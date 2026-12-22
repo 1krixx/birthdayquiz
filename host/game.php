@@ -240,7 +240,13 @@ include "../includes/header.php";
       <div class="text-center">
         <h1>Room <span class="code-font"><?php echo htmlspecialchars($room["RoomCode"]); ?></span></h1>
         <p class="lead"><strong id="player-count">0</strong> players in the game</p>
+        <!-- Phase 14: how long people can still join (the code's time). hostgame.js fills it in. -->
+        <p id="code-line" class="small mb-0 d-none">New players can join for another <strong id="code-left"></strong></p>
       </div>
+
+      <!-- Phase 14: the popup for people who joined while the game is running. hostgame.js fills it in.
+           data-room says which room the Accept / Decline buttons are about. -->
+      <div id="late-join" class="late-join d-none" data-room="<?php echo $room["RoomID"]; ?>"></div>
 
       <!-- data-api tells hostgame.js which page to ask for the live information -->
       <div id="host-game" data-api="../api/host_game_state.php?room=<?php echo $room["RoomID"]; ?>">

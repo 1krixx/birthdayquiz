@@ -49,6 +49,121 @@ if (hostGame) {
     }
     jumpTarget.addEventListener("change", updateJumpConfirm);
 
+    // -----------------------------------------------------------------
+    // LATE JOINERS (Phase 14)
+    // Somebody who joins while the game is running appears in a popup in the corner, with
+    // Accept and Decline buttons. The list comes from the server (data.pending) every 2 seconds.
+    // -----------------------------------------------------------------
+    var lateBox = document.getElementById("late-join");
+    var codeLine = document.getElementById("code-line");
+    var codeLeft = document.getElementById("code-left");
+    var codeEndsAt = 0;           // the moment the room code stops working (this page's clock)
+    var pendingKey = "";          // which people the popup shows now
+
+    // Sends the host's choice to host/latejoin.php (action is "accept" or "decline")
+    function answerPending(playerId, action, row) {
+        // Grey out the buttons at once, so a double click cannot send it twice
+        var buttons = row.querySelectorAll("button");
+        for (var b = 0; b < buttons.length; b++) {
+            buttons[b].disabled = true;
+        }
+
+        var body = new URLSearchParams();
+        body.append("room_id", lateBox.dataset.room);
+        body.append("player_id", playerId);
+        body.append("action", action);
+
+        fetch("latejoin.php", { method: "POST", body: body })
+            .then(function () {
+                // Whatever the answer was, the next poll shows the true list. Redraw it now.
+                pendingKey = "";
+                row.remove();
+                if (lateBox.querySelectorAll(".late-row").length === 0) {
+                    lateBox.classList.add("d-none");
+                }
+            })
+            .catch(function () {
+                for (var b = 0; b < buttons.length; b++) {
+                    buttons[b].disabled = false;       // the message did not arrive: let the host try again
+                }
+            });
+    }
+
+    // Draws the popup for the list of waiting people: [{id: 7, name: "Gman"}, ...]
+    function drawPending(list) {
+
+        // Redraw only when the list changed (otherwise a click could land on a button that was just redrawn)
+        var key = list.map(function (person) { return person.id; }).join(",");
+        if (key === pendingKey) {
+            return;
+        }
+        pendingKey = key;
+
+        lateBox.textContent = "";                       // empty the popup
+
+        if (list.length === 0) {
+            lateBox.classList.add("d-none");
+            return;
+        }
+        lateBox.classList.remove("d-none");
+
+        var title = document.createElement("p");
+        title.className = "late-title";
+        title.textContent = (list.length === 1) ? "Someone wants to join the game" : list.length + " people want to join the game";
+        lateBox.appendChild(title);
+
+        list.forEach(function (person) {
+            var row = document.createElement("div");
+            row.className = "late-row";
+
+            var name = document.createElement("span");
+            name.className = "late-name";
+            name.textContent = person.name;             // textContent: a name can never run as code
+
+            var accept = document.createElement("button");
+            accept.type = "button";
+            accept.className = "btn btn-success btn-sm";
+            accept.textContent = "Accept";
+            accept.addEventListener("click", function () { answerPending(person.id, "accept", row); });
+
+            var decline = document.createElement("button");
+            decline.type = "button";
+            decline.className = "btn btn-outline-danger btn-sm";
+            decline.textContent = "Decline";
+            decline.addEventListener("click", function () { answerPending(person.id, "decline", row); });
+
+            row.appendChild(name);
+            row.appendChild(accept);
+            row.appendChild(decline);
+            lateBox.appendChild(row);
+        });
+    }
+
+    // "New players can join for another 2:10:05" (counts down by itself between the polls)
+    function drawCodeLeft() {
+        if (!codeLine || codeEndsAt === 0) {
+            return;
+        }
+        var left = Math.max(0, Math.round((codeEndsAt - Date.now()) / 1000));
+        if (left === 0) {
+            codeLine.textContent = "The room code has expired: nobody new can join.";
+            return;
+        }
+        var hours = Math.floor(left / 3600);
+        var minutes = Math.floor((left % 3600) / 60);
+        var seconds = left % 60;
+        var text = ("0" + minutes).slice(-2) + ":" + ("0" + seconds).slice(-2);
+        if (hours > 0) {
+            text = hours + ":" + text;
+        }
+        codeLine.innerHTML = "";
+        codeLine.appendChild(document.createTextNode("New players can join for another "));
+        var strong = document.createElement("strong");
+        strong.textContent = text;
+        codeLine.appendChild(strong);
+    }
+    setInterval(drawCodeLeft, 1000);
+
     var shownKey = "";            // which question (and which stage) is drawn now
     var shownBoardKey = "";       // which leaderboard is drawn now
     var lastData = null;          // the latest answer from the server
@@ -153,6 +268,16 @@ if (hostGame) {
 
         lastData = data;
         pollAt = performance.now();
+
+        // Phase 14: the popup for late joiners, and the time the room code still works
+        if (lateBox) {
+            drawPending(data.pending || []);
+        }
+        if (codeLine && typeof data.codeSecondsLeft === "number") {
+            codeEndsAt = Date.now() + data.codeSecondsLeft * 1000;
+            codeLine.classList.remove("d-none");
+            drawCodeLeft();
+        }
 
         var question = data.question;
         var revealed = (data.state === "revealed");

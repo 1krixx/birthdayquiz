@@ -3,8 +3,9 @@
    createroom.php  (goes in the host folder)  -  Phase 3
 
    Shows nothing. The "Create a room" button on the dashboard sends the host here.
-   It makes a new room with a fresh code that lasts 15 minutes, then sends the host
-   to the room page.
+   It makes a new room with a fresh code, then sends the host to the room page.
+   (Phase 14: the host chooses how long the code lasts with the slider on the dashboard:
+    from 15 minutes up to 5 hours.)
 */
 
 include "../includes/host_check.php";     // only a signed-in host
@@ -43,11 +44,15 @@ if ($code == "") {
     exit;
 }
 
-// Save the room. NOW() and DATE_ADD(NOW(), INTERVAL 15 MINUTE) are worked out by the
+// How many minutes should the code last? The slider sends a number; this keeps it between
+// the shortest and longest time allowed (15 minutes to 5 hours).
+$minutes = code_minutes_from_post();
+
+// Save the room. NOW() and DATE_ADD(NOW(), INTERVAL ? MINUTE) are worked out by the
 // DATABASE's own clock, so the expiry time is always right, whatever time zone PHP uses.
 $insert = mysqli_prepare($conn, "INSERT INTO rooms (AdminID, RoomCode, Status, CreatedAt, ExpiresAt)
-                                 VALUES (?, ?, 'lobby', NOW(), DATE_ADD(NOW(), INTERVAL 15 MINUTE))");
-mysqli_stmt_bind_param($insert, "is", $admin_id, $code);
+                                 VALUES (?, ?, 'lobby', NOW(), DATE_ADD(NOW(), INTERVAL ? MINUTE))");
+mysqli_stmt_bind_param($insert, "isi", $admin_id, $code, $minutes);
 mysqli_stmt_execute($insert);
 
 // The database gave the new room its number. Ask for it, then go to the room page.
