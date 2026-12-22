@@ -33,8 +33,14 @@ function showConnectionProblem(show, reason) {
 //
 //   url        = the api page to ask
 //   onData     = a function that receives the answer
-//   intervalMs = how often to ask, in milliseconds (2000 = every 2 seconds)
+//   intervalMs = how often to ask, in milliseconds (leave it out to use POLL_MS)
+//
+// POLL_MS is how often EVERY live page asks the server, in milliseconds. 1000 = every second.
+// A smaller number makes the game feel faster but gives the server more work (twice as many
+// requests as 2000). If the site feels slow with many players, raise it to 1500 or 2000.
 // =====================================================================
+var POLL_MS = 1000;
+
 function startPolling(url, onData, intervalMs) {
 
     var busy = false;       // true while we are waiting for an answer
@@ -111,7 +117,7 @@ function startPolling(url, onData, intervalMs) {
         }
     });
 
-    return setInterval(poll, intervalMs || 2000);   // ...then again every 2 seconds
+    return setInterval(poll, intervalMs || POLL_MS);   // ...then again every POLL_MS
 }
 
 
@@ -183,7 +189,7 @@ function showRedirectPopup(title, text, seconds, whenDone) {
 (function () {
     var auto = document.getElementById("auto-redirect");
     if (auto) {
-        showRedirectPopup(auto.dataset.title, auto.dataset.text, parseInt(auto.dataset.seconds, 10) || 5, function () {
+        showRedirectPopup(auto.dataset.title, auto.dataset.text, parseInt(auto.dataset.seconds, 10) || 3, function () {
             window.location = auto.dataset.url;
         });
     }

@@ -414,5 +414,5 @@ if (hostGame) {
         }
 
         tick();
-    }, 2000);
+    }, POLL_MS);
 }

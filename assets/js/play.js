@@ -376,7 +376,7 @@ if (playBox) {
         }
         if (data.status === "finished") {
             // The host ended the game: tell the player, then go to the join page
-            showRedirectPopup("The game has ended", "The host has ended the game. Thanks for playing!", 5, function () {
+            showRedirectPopup("The game has ended", "The host has ended the game. Thanks for playing!", 3, function () {
                 window.location = "index.php?ended=1";
             });
             return;
@@ -385,5 +385,5 @@ if (playBox) {
         lastData = data;
         pollAt = performance.now();
         drawScreen();
-    }, 2000);
+    }, POLL_MS);
 }

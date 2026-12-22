@@ -5,7 +5,7 @@ var resultsBox = document.getElementById("results");
 
 // After the last place is shown, players get this many seconds to look at the results,
 // then the "Redirecting you" popup (5 seconds) takes them back to the join page.
-var POPUP_DELAY_SECONDS = 10;
+var POPUP_DELAY_SECONDS = 5;
 var popupScheduled = false;
 
 if (resultsBox) {
@@ -36,7 +36,7 @@ if (resultsBox) {
             return;
         }
         if (data.status === "finished") {
-            showRedirectPopup("The game has ended", "The host has ended the game. Thanks for playing!", 5, function () {
+            showRedirectPopup("The game has ended", "The host has ended the game. Thanks for playing!", 3, function () {
                 window.location = "index.php?ended=1";
             });
             return;
@@ -63,10 +63,10 @@ if (resultsBox) {
         if (data.done && !popupScheduled) {
             popupScheduled = true;
             setTimeout(function () {
-                showRedirectPopup("That's the end of the game!", "Thanks for playing. You are being taken back to the join page", 5, function () {
+                showRedirectPopup("That's the end of the game!", "Thanks for playing. You are being taken back to the join page", 3, function () {
                     document.getElementById("leave-form").submit();
                 });
             }, POPUP_DELAY_SECONDS * 1000);
         }
-    }, 2000);
+    }, POLL_MS);
 }

@@ -372,7 +372,7 @@ include "../includes/header.php";
     <?php } else { ?>
 
       <!-- Tells app.js to show the "Redirecting you..." popup and then go to the dashboard -->
-      <div id="auto-redirect" data-url="dashboard.php" data-seconds="5"
+      <div id="auto-redirect" data-url="dashboard.php" data-seconds="3"
            data-title="The game has ended"
            data-text="You are being taken back to the dashboard"></div>
 

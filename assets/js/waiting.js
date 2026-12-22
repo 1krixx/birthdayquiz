@@ -36,7 +36,7 @@ if (waitingBox) {
 
         // THE HOST SAID NO
         if (data.status === "declined") {
-            showRedirectPopup("Not this time", "The host did not accept your request to join this game.", 5, function () {
+            showRedirectPopup("Not this time", "The host did not accept your request to join this game.", 3, function () {
                 leaveWith("declined");
             });
             return;
@@ -61,5 +61,5 @@ if (waitingBox) {
         }
 
         // Still "pending": nothing to do, the message is already on the screen
-    }, 2000);
+    }, POLL_MS);
 }

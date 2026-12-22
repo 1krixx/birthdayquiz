@@ -74,5 +74,5 @@ if (hostPlayers) {
         } else {
             startHint.classList.add("d-none");
         }
-    }, 2000);
+    }, POLL_MS);
 }
