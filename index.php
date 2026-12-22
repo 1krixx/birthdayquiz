@@ -3,6 +3,8 @@
    index.php  (Phase 4: players join a room)
 
    A player types the room code and a nickname. There are no accounts.
+   (Phase 13: the host's QR code opens this page as  index.php?code=ABC123,  so the room code
+    is already filled in and the player only has to type a name.)
    If everything checks out, the server saves the player, gives their browser a secret
    token (in a cookie), and sends them to the waiting lobby.
 */
@@ -36,6 +38,47 @@ if ($current) {
 $error = "";
 $room_code = "";
 $display_name = "";
+$from_qr = false;      // becomes true when the player scanned a QR code that leads to a room that is open
+
+// ---------------------------------------------------------------------
+// ARRIVED FROM THE QR CODE?
+// The QR code on the host's screen holds an address like  index.php?code=ABC123
+// ($_GET holds what comes after the question mark in the address).
+// We fill in the room code and check the room NOW, so a player with an old or expired
+// QR code is told straight away, before they type their name.
+// ---------------------------------------------------------------------
+if ($_SERVER["REQUEST_METHOD"] == "GET" && isset($_GET["code"]) && is_string($_GET["code"])) {
+
+    // Same clean-up as the form: no spaces, CAPITAL letters.
+    $scanned = strtoupper(str_replace(" ", "", trim($_GET["code"])));
+
+    // Only a code that looks right (6 letters/numbers) is used. Anything else is ignored.
+    if (preg_match('/^[A-Z0-9]{6}$/', $scanned)) {
+
+        $room_code = $scanned;
+
+        $stmt = mysqli_prepare($conn, "SELECT RoomID, Status, (ExpiresAt > NOW()) AS NotExpired
+                                       FROM rooms WHERE RoomCode = ?");
+        mysqli_stmt_bind_param($stmt, "s", $room_code);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        $scanned_room = mysqli_fetch_assoc($result);
+
+        if (!$scanned_room) {
+            sleep(1);       // slows down anybody trying many codes
+            $error = "We could not find that room. Check the code and try again.";
+
+        } elseif ($scanned_room["Status"] != "lobby") {
+            $error = "This game has already started, or the room is closed.";
+
+        } elseif (!$scanned_room["NotExpired"]) {
+            $error = "That code has expired. Ask the host for a new one.";
+
+        } else {
+            $from_qr = true;    // all good: the page will say "type your name"
+        }
+    }
+}
 
 // ---------------------------------------------------------------------
 // THE JOIN FORM WAS SUBMITTED
@@ -141,7 +184,11 @@ include "includes/header.php";
 
     <div class="text-center text-white mb-4">
       <h1>Who Knows the Birthday Person Best?</h1>
-      <p class="lead">Enter the room code from the host to join the game.</p>
+      <?php if ($from_qr) { ?>
+        <p class="lead">You scanned the QR code. Type your name to join the room.</p>
+      <?php } else { ?>
+        <p class="lead">Enter the room code from the host to join the game.</p>
+      <?php } ?>
     </div>
 
     <div class="party-card">
@@ -156,6 +203,10 @@ include "includes/header.php";
 
       <?php if (isset($_GET["closed"])) { ?>
         <div class="alert alert-info">The host closed the room. Ask them for a new code to play again.</div>
+      <?php } ?>
+
+      <?php if ($from_qr) { ?>
+        <div class="alert alert-success">Room <strong><?php echo htmlspecialchars($room_code); ?></strong> is ready. Just type your name below.</div>
       <?php } ?>
 
       <?php if ($error != "") { ?>
@@ -173,7 +224,8 @@ include "includes/header.php";
         <div class="mb-4">
           <label for="displayname" class="form-label fw-bold">Your name</label>
           <input type="text" class="form-control big-input" id="displayname" name="displayname"
-                 maxlength="30" placeholder="Type a nickname" value="<?php echo htmlspecialchars($display_name); ?>" required>
+                 maxlength="30" placeholder="Type a nickname" value="<?php echo htmlspecialchars($display_name); ?>" required
+                 <?php if ($from_qr) { echo "autofocus"; } ?>>
         </div>
 
         <button type="submit" class="btn-party">Join the party!</button>

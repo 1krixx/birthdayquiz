@@ -286,6 +286,24 @@ body.screen-host a.text-white { color: var(--gold-light) !important; }
   transition: opacity 0.3s ease;
 }
 
+/* ---------- THE QR CODE ON THE HOST SCREEN (Phase 13) ---------- */
+/* White on purpose: phone cameras read a black code on white far better than on a coloured background */
+.join-qr {
+  width: 260px;
+  max-width: 70vw;
+  min-height: 60px;
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 14px;
+  border: 3px solid var(--gold-light);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: #5a4a3a;
+  font-size: 0.9rem;
+}
+.join-qr svg { display: block; width: 100%; height: auto; }
+/* the code has expired: faded, so nobody scans it */
+.join-qr.qr-expired { opacity: 0.2; filter: grayscale(1); transition: opacity 0.3s ease; }
+
 footer { color: var(--gold-deep); font-style: italic; padding-bottom: 70px !important; }
 body.screen-host footer { color: var(--gold-light); }
 a:not(.btn):not(.btn-party) { color: var(--gold-deep); }

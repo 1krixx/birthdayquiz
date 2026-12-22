@@ -112,6 +112,10 @@ if (isset($_SERVER["HTTP_X_FORWARDED_PROTO"]) && $_SERVER["HTTP_X_FORWARDED_PROT
 $app_folder = rtrim(dirname(dirname($_SERVER["SCRIPT_NAME"])), "/\\");
 $join_address = $scheme . "://" . $_SERVER["HTTP_HOST"] . $app_folder . "/";
 
+// Phase 13: the address inside the QR code. It is the join page with the room code added,
+// so a player who scans it only has to type a name.
+$join_link = $join_address . "?code=" . $room["RoomCode"];
+
 $page_title = "Room " . $room["RoomCode"];
 $page_script = "assets/js/hostroom.js";    // footer.php will load this extra script
 $screen = "host";
@@ -147,7 +151,14 @@ include "../includes/header.php";
 
     <div class="text-center">
 
-      <p class="lead mb-0">Players: open this address on your phone</p>
+      <!-- Phase 13: the QR code. qrcode.js (the QR maker) must load BEFORE hostroom.js, which draws it.
+           data-url is the address hidden inside the QR code. -->
+      <p class="lead mb-2">Players: scan this with your phone's camera</p>
+      <script src="../assets/js/qrcode.js"></script>
+      <div id="join-qr" class="join-qr mx-auto <?php if ($is_expired) { echo 'qr-expired'; } ?>"
+           data-url="<?php echo htmlspecialchars($join_link); ?>"></div>
+
+      <p class="lead mb-0 mt-4">or open this address on your phone</p>
       <p class="fs-4 fw-bold"><?php echo htmlspecialchars($join_address); ?></p>
       <p class="lead mb-0">and type this code</p>
 

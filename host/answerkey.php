@@ -3,12 +3,10 @@
    answerkey.php  (goes in the host folder)  -  Phase 10: the ANSWER KEY
 
    Here the host tells the app the birthday honoree's real answers:
-     Younger or Older  - pick Younger or Older for each invention
-     Ever or Never     - pick Yes or No
      This or That      - pick the option the honoree prefers
-     Over or Under     - type the REAL number. The app works out Over or Under by itself.
-   (Who Knows Best has no key to fill in: you mark those answers yourself during the game.
-    You may type an optional note for each one to help you while reviewing.)
+     Who Knows Best    - pick the right option (a note for each one is optional)
+   (Phase 13: "Younger or Older", "Ever or Never" and "Over or Under" were removed from the game.
+    The page lists whatever sections are in the database, so nothing else needed to change.)
 
    Nothing here is ever sent to players. The key stays in the database and on the server.
    It cannot be changed while a game is running.

@@ -2,6 +2,35 @@
 // Asks the server every 2 seconds who is in the room, redraws the list and the count,
 // and only lets the host press "Start game" when at least one player is here.
 
+// ---------------------------------------------------------------------
+// THE QR CODE (Phase 13)
+// host/room.php loads qrcode.js first. It gives us a function called qrcode().
+// The address to hide inside the QR code is in the box's data-url.
+// ---------------------------------------------------------------------
+var qrBox = document.getElementById("join-qr");
+
+if (qrBox) {
+    if (typeof qrcode === "function") {
+        var qr = qrcode(0, "M");               // 0 = choose the size by itself, "M" = it still scans if a bit is hidden
+        qr.addData(qrBox.dataset.url);         // the address with the room code in it
+        qr.make();                             // work out the squares
+        // Draw it as a picture that scales to the box. margin 4 = the white edge a phone camera needs.
+        qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true, title: "QR code: scan to join the game" });
+    } else {
+        // qrcode.js did not load. The address and the code under it still work.
+        qrBox.textContent = "The QR code could not load. Use the address and code below.";
+    }
+
+    // When the code expires, app.js crosses the code out. We fade the QR code at the same moment,
+    // so nobody scans an old one. (A new code brings a new QR code, because the page reloads.)
+    var roomCodeBox = document.getElementById("room-code");
+    setInterval(function () {
+        if (roomCodeBox && roomCodeBox.classList.contains("code-expired")) {
+            qrBox.classList.add("qr-expired");
+        }
+    }, 1000);
+}
+
 var hostPlayers = document.getElementById("host-players");
 
 if (hostPlayers) {
