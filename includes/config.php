@@ -23,4 +23,4 @@ define("SHOW_FEEDBACK", true);
 //      has to click that link once before her form works.
 //   Leave a line as "" to switch it off. Leave both as "" to switch Formspree off completely.
 define("FORMSPREE_URL_ADMIN", "https://formspree.io/f/xeakrdeq");          // the administrator's form address (messages go to YOUR email)
-define("FORMSPREE_URL_CELEBRATEE", "");     // the birthday person's form address (messages go to HER email)
+define("FORMSPREE_URL_CELEBRATEE", "https://formspree.io/f/meakrwpp");     // the birthday person's form address (messages go to HER email)
