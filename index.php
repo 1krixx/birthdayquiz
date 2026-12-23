@@ -46,6 +46,7 @@ $room_code = "";
 $display_name = "";
 $from_qr = false;      // becomes true when the player scanned a QR code that leads to a room that is open
 $joining_late = false; // becomes true when that room's game is already running (host must accept the player)
+$auto_room = false;    // becomes true when the room was found by itself (plain address, no code typed)
 
 // ---------------------------------------------------------------------
 // ARRIVED FROM THE QR CODE?
@@ -93,6 +94,30 @@ if ($_SERVER["REQUEST_METHOD"] == "GET" && isset($_GET["code"]) && is_string($_G
 // ---------------------------------------------------------------------
 // THE JOIN FORM WAS SUBMITTED
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// OPENED THE PLAIN ADDRESS (for example from the QR code on a poster)?  (Phase 15)
+// No code was given, so we look for the game that is open right now: the newest room that is
+// waiting for players or already playing, and whose code has not expired. Its code is filled in
+// and the player only types a name. (A game that is already running still needs the host's OK.)
+// Switch this off with AUTO_JOIN_LATEST_ROOM in includes/gamerules.php.
+// ---------------------------------------------------------------------
+if ($_SERVER["REQUEST_METHOD"] == "GET" && !isset($_GET["code"]) && !isset($_GET["declined"]) && AUTO_JOIN_LATEST_ROOM) {
+
+    $latest = mysqli_query($conn, "SELECT RoomCode, Status FROM rooms
+                                   WHERE Status IN ('lobby', 'playing') AND ExpiresAt > NOW()
+                                   ORDER BY CreatedAt DESC, RoomID DESC LIMIT 1");
+    $latest_room = mysqli_fetch_assoc($latest);
+
+    if ($latest_room) {
+        $room_code = $latest_room["RoomCode"];
+        $from_qr = true;
+        $auto_room = true;
+        if ($latest_room["Status"] == "playing") {
+            $joining_late = true;
+        }
+    }
+}
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // CLEAN UP what the player typed.
@@ -223,6 +248,8 @@ include "includes/header.php";
       <h1>Who Knows the Birthday Person Best?</h1>
       <?php if ($from_qr && $joining_late) { ?>
         <p class="lead">The game has already started. Type your name and the host will let you in.</p>
+      <?php } elseif ($auto_room) { ?>
+        <p class="lead">A game is open right now. Type your name to join it.</p>
       <?php } elseif ($from_qr) { ?>
         <p class="lead">You scanned the QR code. Type your name to join the room.</p>
       <?php } else { ?>

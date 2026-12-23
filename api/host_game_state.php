@@ -33,6 +33,49 @@ if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
 // If the time has run out, close the question first
 close_if_time_up($conn, $room_id);
 
+// ---------------------------------------------------------------------
+// LONG POLLING (Phase 15)
+// The fingerprint is a short code that changes whenever anything the host screen shows changes:
+// the room's stage, the number of answers, who is connected, who is waiting to join.
+// The page sends back the fingerprint it already has (since=...). If nothing changed we do NOT
+// answer yet: we look again every 0.15 seconds and answer the moment the fingerprint is different
+// (or after HOST_WAIT_SECONDS, so the page still hears from us regularly).
+// ---------------------------------------------------------------------
+function host_fingerprint($conn, $room_id) {
+    $stmt = mysqli_prepare($conn, "SELECT r.Status, r.QuestionState, r.CurrentPosition, r.RevealStep, r.SkippedFrom,
+        (SELECT COUNT(*) FROM answers a WHERE a.RoomID = r.RoomID
+            AND a.QuestionID = (SELECT q.QuestionID FROM questions q WHERE q.Position = r.CurrentPosition)) AS Answered,
+        (SELECT COUNT(*) FROM players p WHERE p.RoomID = r.RoomID AND p.JoinStatus = 'approved'
+            AND p.LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)) AS Active,
+        (SELECT GROUP_CONCAT(p2.PlayerID ORDER BY p2.PlayerID) FROM players p2 WHERE p2.RoomID = r.RoomID
+            AND p2.JoinStatus = 'pending' AND p2.LastSeen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)) AS Pending
+        FROM rooms r WHERE r.RoomID = ?");
+    mysqli_stmt_bind_param($stmt, "i", $room_id);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return $row ? md5(implode("|", $row)) : "";
+}
+
+$fp = host_fingerprint($conn, $room_id);
+
+$since = (isset($_GET["since"]) && is_string($_GET["since"])) ? $_GET["since"] : "";
+if (isset($_GET["wait"]) && $_GET["wait"] === "1" && $since !== "" && $since === $fp) {
+
+    // Normally HOST_WAIT_SECONDS. (?max=2 lets a test use a shorter wait.)
+    $max_wait = HOST_WAIT_SECONDS;
+    if (isset($_GET["max"]) && ctype_digit((string)$_GET["max"]) && (int)$_GET["max"] >= 1 && (int)$_GET["max"] < HOST_WAIT_SECONDS) {
+        $max_wait = (int)$_GET["max"];
+    }
+    set_time_limit($max_wait + 15);       // PHP normally stops a page after 30 seconds
+
+    $deadline = microtime(true) + $max_wait;
+    while ($since === $fp && microtime(true) < $deadline) {
+        usleep(150000);                              // 0.15 seconds
+        close_if_time_up($conn, $room_id);           // a time-out must be noticed straight away too
+        $fp = host_fingerprint($conn, $room_id);
+    }
+}
+
 // Read the room again (it may have just changed)
 $stmt = mysqli_prepare($conn, "SELECT Status, CurrentPosition, QuestionState, SkippedFrom, RoomCode,
                                       TIMESTAMPDIFF(SECOND, NOW(), ExpiresAt) AS CodeSecondsLeft
@@ -46,6 +89,7 @@ $position = (int)$room["CurrentPosition"];
 
 $data = array(
     "ok" => true,
+    "fp" => $fp,                           // the fingerprint (Phase 15): the page sends it back as since=
     "status" => $room["Status"],
     "state" => $room["QuestionState"],     // ready, open, closed or revealed
     "position" => $position,

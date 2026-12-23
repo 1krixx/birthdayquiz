@@ -45,3 +45,17 @@ define("CODE_MINUTES_DEFAULT", 15);    // what the slider starts on
 // Somebody who joins AFTER the game has started must be accepted by the host first.
 // So that nobody can flood the host with requests, no more than this many can be waiting at once.
 define("MAX_PENDING_JOINS", 10);
+
+
+// ---------------------------------------------------------------------
+// PHASE 15: INSTANT NEWS FOR THE HOST, AND JOINING THE CURRENT GAME FROM THE POSTER QR CODE
+// ---------------------------------------------------------------------
+// The host's screens use "long polling": the server holds the host's question for up to this many
+// seconds and answers THE MOMENT something changes (an answer comes in, a player joins...).
+define("HOST_WAIT_SECONDS", 20);
+
+// true  = somebody who opens the plain site address (for example by scanning the poster QR code)
+//         is taken to the game that is open right now, with the room code already filled in.
+//         They only type their name. If no game is open, they see the normal "type the code" page.
+// false = they must always type the room code (the old way).
+define("AUTO_JOIN_LATEST_ROOM", true);

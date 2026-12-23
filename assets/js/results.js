@@ -68,5 +68,5 @@ if (resultsBox) {
                 });
             }, POPUP_DELAY_SECONDS * 1000);
         }
-    }, POLL_MS);
+    });
 }

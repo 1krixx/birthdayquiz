@@ -251,7 +251,7 @@ if (hostGame) {
     setInterval(tick, 200);
 
 
-    startPolling(hostGame.dataset.api, function (data) {
+    (typeof startLongPolling === "function" ? startLongPolling : startPolling)(hostGame.dataset.api, function (data) {
 
         // Not signed in, or not this host's room: go to the dashboard
         if (data.ok === false) {
@@ -414,5 +414,5 @@ if (hostGame) {
         }
 
         tick();
-    }, POLL_MS);
+    });
 }

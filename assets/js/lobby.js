@@ -43,5 +43,5 @@ if (lobbyBox) {
         // Still waiting: update the number and the name tags
         playerCount.textContent = data.count;
         drawChips(playerList, data.players, data.you);
-    }, POLL_MS);
+    });
 }

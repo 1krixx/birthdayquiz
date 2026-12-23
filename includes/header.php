@@ -31,7 +31,12 @@ if (!isset($base))       { $base = ""; }
 
   <!-- Bootstrap (layout and buttons), then OUR css, which loads second so it wins -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="<?php echo $base; ?>assets/css/style.css" rel="stylesheet">
+  <?php
+  // Phase 15: the number after ?v= changes every time the file changes, so a browser can never show
+  // a NEW page with an OLD copy of the style sheet (or script) it saved earlier.
+  $style_version = @filemtime(__DIR__ . "/../assets/css/style.css");
+  ?>
+  <link href="<?php echo $base; ?>assets/css/style.css?v=<?php echo $style_version; ?>" rel="stylesheet">
 </head>
 
 <!-- The class on <body> is "screen-player" or "screen-host". style.css gives each its own look. -->

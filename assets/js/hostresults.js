@@ -44,5 +44,5 @@ if (hostResults) {
                 nextHint.classList.add("d-none");
             }
         }
-    }, POLL_MS);
+    });
 }

@@ -41,12 +41,18 @@ if (hostPlayers) {
     var startButton = document.getElementById("start-button");
     var startHint = document.getElementById("start-hint");
 
-    startPolling(hostPlayers.dataset.api, function (data) {
+    (typeof startLongPolling === "function" ? startLongPolling : startPolling)(hostPlayers.dataset.api, function (data) {
 
         // Not signed in any more, or not this host's room: go to the dashboard
         if (data.ok === false) {
             window.location = "dashboard.php";
             return;
+        }
+
+        // The answer must hold the list of players. If it does not, say so on screen instead of
+        // quietly showing an old list (this helps to find a wrong or old file on the server).
+        if (typeof data.count !== "number" || !Array.isArray(data.players)) {
+            throw new Error("unexpected answer from api/host_lobby_state.php: " + JSON.stringify(data).slice(0, 150));
         }
 
         // The room is no longer waiting (closed, or the game began): reload.
@@ -74,5 +80,5 @@ if (hostPlayers) {
         } else {
             startHint.classList.add("d-none");
         }
-    }, POLL_MS);
+    });
 }

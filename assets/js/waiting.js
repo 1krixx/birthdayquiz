@@ -61,5 +61,5 @@ if (waitingBox) {
         }
 
         // Still "pending": nothing to do, the message is already on the screen
-    }, POLL_MS);
+    });
 }

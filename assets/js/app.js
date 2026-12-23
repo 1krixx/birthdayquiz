@@ -78,13 +78,14 @@ function startPolling(url, onData, intervalMs) {
             })
             .then(function (data) {
                 failures = 0;
-                showConnectionProblem(false);        // we are connected, so hide the red bar
                 try {
                     onData(data);                    // hand the answer to the page
+                    showConnectionProblem(false);    // we are connected and the page coped: hide the red bar
                 } catch (problem) {
-                    // A mistake inside the page's own code is NOT a connection problem.
-                    // It is written to the browser console (F12 -> Console) so it can be found.
+                    // A mistake inside the page's own code is not a lost connection, but the page is then
+                    // out of date, so it is shown in the red bar (with the reason) and in the console (F12).
                     console.error("Page error:", problem);
+                    showConnectionProblem(true, "page error: " + (problem && problem.message ? problem.message : problem));
                 }
             })
             .catch(function (problem) {
@@ -121,6 +122,86 @@ function startPolling(url, onData, intervalMs) {
 }
 
 
+
+
+// =====================================================================
+// SHARED HELPER 2b: LONG POLLING (Phase 15) - for the HOST's live screens
+//
+// Normal polling asks "anything new?" every second, so news can be up to a second old.
+// Long polling asks once and the SERVER WAITS until something changes (an answer arrives,
+// a player joins...) and then answers AT ONCE. The page then immediately asks again.
+// The result: the host sees changes after a fraction of a second.
+//
+// The server gives every answer a fingerprint ("fp"). We send back the last one we saw
+// (since=...). If nothing changed, the server holds the request for up to 20 seconds.
+// =====================================================================
+function startLongPolling(url, onData) {
+
+    var since = "";             // the fingerprint of the last answer we got
+    var failures = 0;           // misses in a row
+    var lastStart = 0;          // when the last request was sent (so we never ask more than ~4 times a second)
+
+    function next() {
+        var pause = Math.max(0, 250 - (Date.now() - lastStart));
+        setTimeout(ask, pause);
+    }
+
+    function ask() {
+        lastStart = Date.now();
+
+        var full = url + (url.indexOf("?") === -1 ? "?" : "&") + "wait=1&since=" + encodeURIComponent(since);
+        var options = { cache: "no-store", credentials: "same-origin" };
+        var timer = null;
+        if (typeof AbortController !== "undefined") {
+            var stopper = new AbortController();
+            options.signal = stopper.signal;
+            // The server may hold the request for 20 seconds, so we give it 30 before giving up
+            timer = setTimeout(function () { stopper.abort(); }, 30000);
+        }
+
+        fetch(full, options)
+            .then(function (response) {
+                return response.json().catch(function () {
+                    throw new Error("the server answered HTTP " + response.status + " with something that is not data");
+                });
+            })
+            .then(function (data) {
+                failures = 0;
+                if (typeof data.fp === "string") {
+                    since = data.fp;
+                }
+                try {
+                    onData(data);
+                    showConnectionProblem(false);
+                } catch (problem) {
+                    console.error("Page error:", problem);
+                    showConnectionProblem(true, "page error: " + (problem && problem.message ? problem.message : problem));
+                }
+            })
+            .catch(function (problem) {
+                failures = failures + 1;
+                since = "";                                  // start fresh after a miss
+                lastStart = Date.now() + 750;                // wait about a second before trying again
+                var reason = "could not reach the server";
+                if (problem && problem.name === "AbortError") {
+                    reason = "no answer within 30 seconds";
+                } else if (problem && problem.message && problem.message.indexOf("the server answered") === 0) {
+                    reason = problem.message;
+                }
+                if (failures >= 3) {
+                    showConnectionProblem(true, reason);
+                }
+            })
+            .finally(function () {
+                if (timer) {
+                    clearTimeout(timer);
+                }
+                next();
+            });
+    }
+
+    ask();
+}
 // =====================================================================
 // SHARED HELPER 3: THE "REDIRECTING YOU" POPUP
 // Shows a box in the middle of the screen with a countdown ("in 5 seconds"), and when the

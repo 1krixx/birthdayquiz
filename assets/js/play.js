@@ -385,5 +385,5 @@ if (playBox) {
         lastData = data;
         pollAt = performance.now();
         drawScreen();
-    }, POLL_MS);
+    });
 }
