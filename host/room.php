@@ -38,8 +38,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["action"]) && isset($_P
             // "AND Status = 'lobby'" means the code can only change before the game starts.
             $update = mysqli_prepare($conn, "UPDATE rooms
                                              SET RoomCode = ?, ExpiresAt = DATE_ADD(NOW(), INTERVAL ? MINUTE)
-                                             WHERE RoomID = ? AND AdminID = ? AND Status = 'lobby'");
-            mysqli_stmt_bind_param($update, "siii", $new_code, $minutes, $room_id, $admin_id);
+                                             WHERE RoomID = ? AND AdminID = ? AND Status = 'lobby' AND RoomCode <> ?");
+            // (Phase 16: "AND RoomCode <> ?" - the party room keeps its permanent code, so the printed QR code never breaks)
+            $party_code = PARTY_ROOM_CODE;
+            mysqli_stmt_bind_param($update, "siiis", $new_code, $minutes, $room_id, $admin_id, $party_code);
             mysqli_stmt_execute($update);
         }
 
@@ -191,6 +193,9 @@ include "../includes/header.php";
 
       <!-- Phase 13: the QR code. qrcode.js (the QR maker) must load BEFORE hostroom.js, which draws it.
            data-url is the address hidden inside the QR code. -->
+      <?php if ($room["RoomCode"] == PARTY_ROOM_CODE) { ?>
+        <p class="badge bg-warning text-dark fs-6">PARTY ROOM: the printed QR code works while this room is open</p>
+      <?php } ?>
       <p class="lead mb-2">Players: scan this with your phone's camera</p>
       <script src="../assets/js/qrcode.js"></script>
       <div id="join-qr" class="join-qr mx-auto <?php if ($is_expired) { echo 'qr-expired'; } ?>"
@@ -227,7 +232,9 @@ include "../includes/header.php";
         <div class="d-flex justify-content-between small"><span>15 min</span><span>5 hours</span></div>
         <div class="d-flex flex-wrap justify-content-center gap-3 mt-3">
           <button type="submit" name="action" value="settime" class="btn btn-outline-warning btn-lg">Change time (same code)</button>
-          <button type="submit" name="action" value="newcode" class="btn btn-warning btn-lg">Get a new code</button>
+          <?php if ($room["RoomCode"] != PARTY_ROOM_CODE) { ?>
+            <button type="submit" name="action" value="newcode" class="btn btn-warning btn-lg">Get a new code</button>
+          <?php } ?>
         </div>
       </form>
 
@@ -236,7 +243,7 @@ include "../includes/header.php";
         <form action="room.php" method="post" onsubmit="return confirm('Close this room? The code will stop working.');">
           <input type="hidden" name="action" value="closeroom">
           <input type="hidden" name="room_id" value="<?php echo $room["RoomID"]; ?>">
-          <button type="submit" class="btn btn-outline-light btn-lg">Close room</button>
+          <button type="submit" class="btn btn-outline-light btn-lg"><?php echo ($room["RoomCode"] == PARTY_ROOM_CODE) ? "Close the party room" : "Close room"; ?></button>
         </form>
 
       </div>

@@ -51,6 +51,9 @@ include "../includes/header.php";
         <!-- The host already has an open room -->
         <p class="mb-1">You have an open room:</p>
         <p class="display-6 fw-bold"><?php echo htmlspecialchars($open_room["RoomCode"]); ?></p>
+        <?php if ($open_room["RoomCode"] == PARTY_ROOM_CODE) { ?>
+          <p class="small text-muted">This is the <strong>party room</strong>: the printed QR code works while it is open.</p>
+        <?php } ?>
         <a href="room.php?id=<?php echo $open_room["RoomID"]; ?>" class="btn-party d-block text-decoration-none">Go to my room</a>
 
       <?php } else { ?>
@@ -73,6 +76,14 @@ include "../includes/header.php";
           </div>
 
           <button type="submit" class="btn-party">Create a room</button>
+
+          <!-- Phase 16: the party room always has the same code, so the printed QR code works for it.
+               "party" = "1" tells createroom.php to use that permanent code. -->
+          <hr class="my-4">
+          <p class="small text-muted mb-2">Or open the <strong>party room</strong>. It always uses the code
+            <strong><?php echo PARTY_ROOM_CODE; ?></strong>, so the printed QR code on your posters works while it is open.
+            When you close it, anyone who scans is told it is not open.</p>
+          <button type="submit" name="party" value="1" class="btn btn-outline-warning btn-lg">Open the party room</button>
         </form>
 
       <?php } ?>

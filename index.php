@@ -72,7 +72,11 @@ if ($_SERVER["REQUEST_METHOD"] == "GET" && isset($_GET["code"]) && is_string($_G
         $result = mysqli_stmt_get_result($stmt);
         $scanned_room = mysqli_fetch_assoc($result);
 
-        if (!$scanned_room) {
+        if ($room_code == PARTY_ROOM_CODE && (!$scanned_room || ($scanned_room["Status"] != "lobby" && $scanned_room["Status"] != "playing") || !$scanned_room["NotExpired"])) {
+            // The permanent party QR code was scanned, but the host has not opened the party room (or has closed it)
+            $error = "The party room is not open right now. Ask the host, then scan the code again when it is open.";
+
+        } elseif (!$scanned_room) {
             sleep(1);       // slows down anybody trying many codes
             $error = "We could not find that room. Check the code and try again.";
 
@@ -153,7 +157,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $result = mysqli_stmt_get_result($stmt);
         $room = mysqli_fetch_assoc($result);
 
-        if (!$room) {
+        if ($room_code == PARTY_ROOM_CODE && (!$room || ($room["Status"] != "lobby" && $room["Status"] != "playing") || !$room["NotExpired"])) {
+            $error = "The party room is not open right now. Ask the host, then try again when it is open.";
+
+        } elseif (!$room) {
             // Wait a second before answering. This makes guessing codes far too slow to be useful.
             sleep(1);
             $error = "We could not find that room. Check the code and try again.";

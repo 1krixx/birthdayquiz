@@ -59,3 +59,14 @@ define("HOST_WAIT_SECONDS", 20);
 //         They only type their name. If no game is open, they see the normal "type the code" page.
 // false = they must always type the room code (the old way).
 define("AUTO_JOIN_LATEST_ROOM", true);
+
+
+// ---------------------------------------------------------------------
+// PHASE 16: THE PARTY ROOM (one permanent code, one QR code you can print)
+// ---------------------------------------------------------------------
+// The host can open a special room that always has THIS code. Print the QR code for it once
+// (it opens  your-site/?code=PARTY1 ). When the host has the party room open, scanning works.
+// When the host has closed it, the person is told "the party room is not open right now".
+// Exactly 6 CAPITAL letters or numbers. It uses the digit 1, which the random codes never use,
+// so a normal room can never get the same code by accident.
+define("PARTY_ROOM_CODE", "PARTY1");
